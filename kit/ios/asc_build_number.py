@@ -16,6 +16,9 @@ import urllib.parse
 
 sys.path.insert(0, os.path.dirname(__file__))
 import pull_testflight_feedback as asc  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from kit_env import load_kit_env  # noqa: E402
+load_kit_env()
 
 PBXPROJ = os.path.join(os.path.dirname(__file__), "..", "..", os.environ.get("KIT_XCODE_PROJECT", "App.xcodeproj"), "project.pbxproj")
 PAGE = 200   # the most recent uploads asked for; the highest number is always among them

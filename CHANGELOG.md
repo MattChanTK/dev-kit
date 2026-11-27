@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1 (2026-11-27)
+- Kit Python tools that read settings (`scan_secrets.py`, `qa_dashboard.py`, `ios/asc_build_number.py`, `ios/release_gate.py`) load the project's `kit.env` themselves (new `kit/tools/kit_env.py`), so `python3 kit/tools/scan_secrets.py` works without a wrapper. Values already in the environment win; `KIT_NO_ENV=1` turns it off. Before, run directly they missed e.g. `KIT_PUBLIC_SETTINGS` and flagged public values.
+- Upgrade: none needed. Wrappers that exported kit.env for these tools can go.
+
 ## v0.4.0 (2026-11-27)
 - Adding `ci-on-github` to a PR that has `run-swift-checks` restarts the Swift check on GitHub-hosted and cancels the run waiting for the Mac.
 - The Swift gate label is now `run-swift-checks` (was `ready-to-merge`, which read as "done" while checks were still to run). Upgrade: create the label in your repo and copy the new `swift.yml`.
