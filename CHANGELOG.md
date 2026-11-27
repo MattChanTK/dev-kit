@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.4.0 (2026-11-27)
+- Adding `ci-on-github` to a PR that has `run-swift-checks` restarts the Swift check on GitHub-hosted and cancels the run waiting for the Mac.
 - The Swift gate label is now `run-swift-checks` (was `ready-to-merge`, which read as "done" while checks were still to run). Upgrade: create the label in your repo and copy the new `swift.yml`.
 - CI runs on your self-hosted Mac by default; jobs wait for it if it's asleep. A PR labelled `ci-on-github` runs on GitHub-hosted instead (ubuntu-latest, or xcode-27 for the Swift checks). Pushes to main (tests, release tag) always wait for the Mac. Replaces the Ubuntu pick-runner job, which failed when hosted minutes ran out and could never list runners anyway (the workflow token lacks admin), and drops the duplicate "on Mac" backup jobs from `swift.yml`. No automatic fallback: GitHub has no queue timeout, and anything that checks the Mac needs a poller.
 - `tests.yml` templates also run on `labeled`, so adding `ci-on-github` re-runs them.

@@ -4,7 +4,7 @@
 # kit/ios/mac_pass.sh) so the new tree is checked. After a GitHub pass, the job writes the
 # same git note, so a same-tree retry is skipped.
 # Every job runs on your self-hosted Mac (labels self-hosted, macOS, mac); jobs wait while it
-# sleeps. A PR with the `ci-on-github` label (then remove and re-add run-swift-checks)
+# sleeps. A PR with the `ci-on-github` label (adding it restarts the check)
 # runs on GitHub-hosted: ubuntu-latest for the gate and
 # verdict, the xcode-27 image (iOS 27.2 SDK) for the Mac checks. No signing, no upload.
 #
@@ -65,8 +65,9 @@ on:
         type: string
 
 concurrency:
-  # Another label's run gets its own group, so it never cancels a run-swift-checks run.
-  group: swift-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'run-swift-checks') && github.run_id || 'pr' }}
+  # Another label's run gets its own group, so it never cancels a run-swift-checks run. Adding
+  # ci-on-github shares the group: it cancels the run waiting for the Mac and starts one on GitHub.
+  group: swift-${{ github.ref }}-${{ (github.event.action == 'labeled' && !contains(fromJSON('["run-swift-checks","ci-on-github"]'), github.event.label.name)) && github.run_id || 'pr' }}
   cancel-in-progress: true
 
 permissions:

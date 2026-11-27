@@ -38,6 +38,6 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 
 Not harvested (Aestro-only): its test selection map and compile cache. A project plugs its own selector in with KIT_QA_SELECT.
 
-Mac-first CI: every workflow job runs on your self-hosted Mac. If the Mac is asleep, jobs wait for it (GitHub has no queue timeout or runner fallback). To run a PR on GitHub-hosted instead, add the `ci-on-github` label (an agent can too, when the Mac is asleep or busy); for the Swift check, then remove and re-add `run-swift-checks`. Pushes to main have no PR, so they wait for the Mac. Personal accounts have no shared runners: `kit/tools/mac_runner.sh register owner/repo mac` once per repo.
+Mac-first CI: every workflow job runs on your self-hosted Mac. If the Mac is asleep, jobs wait for it (GitHub has no queue timeout or runner fallback). To run a PR on GitHub-hosted instead, add the `ci-on-github` label (an agent can too, when the Mac is asleep or busy). Adding it restarts `tests`, and the Swift check too when `run-swift-checks` is on. Pushes to main have no PR, so they wait for the Mac. Personal accounts have no shared runners: `kit/tools/mac_runner.sh register owner/repo mac` once per repo.
 
 Per-repo settings: `kit.env` (tracked). Secrets: `.env.local`, `CLAUDE.local.md` (git-ignored). Never commit secrets here.

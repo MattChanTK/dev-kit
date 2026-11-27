@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Swift workflow's merge gate (OPS-007). GitHub's Mac job runs only when the
-# run-swift-checks label is added (not on later pushes). A new commit stays blocked
+# run-swift-checks label is added (not on later pushes), or ci-on-github is added while it is on. A new commit stays blocked
 # until the label is added again or a Mac pass note exists for the new tree.
 #   kit/ios/swift_gate.sh decide   env EVENT, ACTION, ADDED_LABEL, LABELS (comma list),
 #     APP_CHANGED (true/false), SKIP_TESTS/SKIP_RELEASE/SKIP_LAYOUTS (dispatch inputs);
@@ -15,7 +15,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/../tools/lib.sh"
-ready=run-swift-checks override=skip-swift
+ready=run-swift-checks override=skip-swift on_github=ci-on-github
 has_label() { case ",${LABELS:-}," in *",$1,"*) return 0 ;; esac; return 1; }
 wanted() { [ "${1:-}" != true ]; }   # empty or false means the step is wanted
 mac_pass() { "$here/mac_pass_check.sh" HEAD; }
@@ -41,7 +41,7 @@ decide)
     elif has_label "$ready"; then
         pass=$(mac_pass)
         if [ "$pass" = skip ]; then echo skip
-        elif [ "${ACTION:-}" = labeled ] && [ "${ADDED_LABEL:-}" = "$ready" ]; then echo run
+        elif [ "${ACTION:-}" = labeled ] && { [ "${ADDED_LABEL:-}" = "$ready" ] || [ "${ADDED_LABEL:-}" = "$on_github" ]; }; then echo run   # adding $on_github restarts the check on GitHub-hosted
         else echo wait
         fi
     else echo wait
