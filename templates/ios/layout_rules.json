@@ -1,0 +1,10 @@
+{
+  "container": null,
+  "states": {
+    "home": {
+      "required": [],
+      "no_overlap": {"except": [], "tol": 1},
+      "min_tap": {"ids": ["*"], "size": 44}
+    }
+  }
+}

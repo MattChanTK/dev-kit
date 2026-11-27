@@ -1,0 +1,3 @@
+# kit/ios/check_layouts.sh shots: state | orientations (comma list) | extra launch arguments
+# The app reads -kitLayoutState and -kitLayoutOrientation (DEBUG) and shows that state. Rules per state: layout_rules.json.
+home | portrait,landscapeLeft,landscapeRight |

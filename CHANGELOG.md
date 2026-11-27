@@ -1,11 +1,20 @@
 # Changelog
 
-## v0.2.2 (2026-11-27)
+## v0.3.1 (2026-11-27)
 - Core template: removed `docs/company/` (MINUTES.md, STRUCTURE.md) and the MINUTES line in CLAUDE.md. No longer needed.
 - Upgrade (optional): `git rm -r docs/company` and drop the MINUTES line from your CLAUDE.md.
 
-## v0.1.1 (2026-11-27)
-- lane fix
+## v0.3.0 (2026-11-27)
+- `kit/tools/qa.sh`: generic QA entry point (smoke, pr, batch, release NAME / NAME) driven by KIT_QA_* command lists in kit.env; every run takes a lane.sh slot (heavy 1, light 3) so sessions queue; logs to KIT_QA_LOG_DIR.
+- `kit/tools/qa_dashboard.py` + `dashboard_url.sh`: QA dashboard from Aestro, project-neutral (KIT_DASHBOARD_TITLE; simulators only when Xcode is present). Config in ~/.config/kit-qa-dashboard, LaunchAgent com.kit.qa-dashboard.
+- `kit/tools/layout_rules.py`: rules-file layout checker. iOS: `kit/ios/check_layouts.sh` simulator driver, `templates/ios/LayoutDump.swift`, `build.sh`, `release_check.sh`, `release_gate.py`.
+- Lanes now live in $TMPDIR/kit-lanes, shared by every kit project on the machine.
+- Removed stray test lines from v0.1.0 (lane.sh comment, bogus v0.1.1 changelog entry).
+- Upgrade: optional. Add KIT_QA_* to kit.env to use qa.sh (see kit.env.example).
+
+## v0.2.1 (2026-11-27)
+- check.sh: kit self-tests run without the project's settings (all KIT_* plus whatever kit.env / .env.local exported, and KIT_NO_ENV=1). Fixes worktree test failing in projects with `KIT_MAIN_BRANCH=master`.
+- Upgrade: nothing to do.
 
 ## v0.2.0 (2026-11-27)
 - iOS add-on `kit/ios/`: xcodebuild/simctl wrappers, ship, Mac pass + swift gate + runner pick, TestFlight upload/notes/beta, feedback pull/sort. Settings in kit.env (KIT_XCODE_PROJECT, KIT_SCHEME, KIT_TEST_CMD, KIT_RUNNER_LABEL, KIT_APP_FILE_RE, KIT_UI_FILE_RE).
