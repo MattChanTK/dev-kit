@@ -1,0 +1,7 @@
+.env.local
+CLAUDE.local.md
+*.p8
+*.pem
+build/
+feedbacks/
+__pycache__/

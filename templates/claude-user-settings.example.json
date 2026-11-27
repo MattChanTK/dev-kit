@@ -1,0 +1,34 @@
+{
+  "_comment": "Merge into ~/.claude/settings.json on your Mac. Replace {{...}}. One soft_deny line per dangerous script; one environment block per repo.",
+  "permissions": {
+    "allow": [
+      "Bash(tools/check.sh:*)",
+      "Bash(tools/commit.sh:*)",
+      "Bash(tools/ship.sh:*)",
+      "Bash(tools/xcodebuild.sh:*)",
+      "Bash(tools/simctl.sh:*)"
+    ]
+  },
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(tools/deploy_server.py:*) in {{CHECKOUT}} — deploying to the live server without the user's explicit per-run permission",
+      "Bash(tools/manage_users.py:*) in {{CHECKOUT}} — mutating user/account/key data on either server without explicit per-run permission"
+    ],
+    "environment": [
+      "### Org-wide",
+      "**Repository visibility**: private ({{OWNER}}/{{REPO}})",
+      "**Internal sharing / snippet hosting**: None — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: git-ignored `CLAUDE.local.md`, `.env.local`; signing/API keys outside the repo (e.g. `~/.appstoreconnect/private_keys/`)",
+      "**Default / protected branches**: main; do not assume unprotected",
+      "**Source control**: github.com:{{OWNER}}/{{REPO}}.git only",
+      "**Key internal services**: {{api host}}",
+      "**Sensitive data locations & audiences**: `.env.local`, `CLAUDE.local.md`, device/signing identifiers, API keys, testers' feedback (`feedbacks/`)",
+      "**Sensitive remote targets**: the live server ({{live name}}) as distinct from test ({{test name}}); anything named prod/production",
+      "**Protected deployment namespaces / environments**: live deploy and live data scripts without `--test`",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development ({{stack}})",
+      "**Trusted repo**: github.com:{{OWNER}}/{{REPO}}.git (private) — confidential material never cleared into it by visibility alone"
+    ]
+  }
+}
