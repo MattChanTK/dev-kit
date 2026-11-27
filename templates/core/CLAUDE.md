@@ -28,6 +28,7 @@ Several sessions run at once; each works apart.
 
 ## Merge gate
 No merge to main, no deploy, no release upload, without {{OWNER}}'s yes. Docs-only changes may go straight to main.
+When {{OWNER}} says "merge" on a PR, that is the yes: wait for the required checks to go green, then merge without asking again. If a check fails, fix it or report it; don't merge red.
 Never merge with required checks red or missing. {{List required checks, e.g. `tests`.}}
 Ask first: push, deploy, anything that calls a paid API, anything that changes live data.
 
