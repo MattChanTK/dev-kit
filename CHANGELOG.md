@@ -1,8 +1,8 @@
 # Changelog
 
 ## v0.2.2 (2026-11-27)
-- Core template: dropped `docs/company/`. `MINUTES.md` and `STRUCTURE.md` now sit in `docs/`; CLAUDE.md template points at `docs/MINUTES.md`.
-- Upgrade (optional): `git mv docs/company/* docs/ && rmdir docs/company`, then fix the MINUTES path in your CLAUDE.md.
+- Core template: removed `docs/company/` (MINUTES.md, STRUCTURE.md) and the MINUTES line in CLAUDE.md. No longer needed.
+- Upgrade (optional): `git rm -r docs/company` and drop the MINUTES line from your CLAUDE.md.
 
 ## v0.1.1 (2026-11-27)
 - lane fix
