@@ -254,6 +254,14 @@ test("dead pids and bad files are dropped",
 test("holder shows clone, branch, elapsed",
      lambda: (lambda h: h["clone"] == "c1" and h["branch"] == "b1" and 9 <= h["elapsed_s"] <= 60)(
          status()["lanes"]["heavy"]["holders"][0]))
+def by_fields():
+    write_meta(me, "heavy", "running", by="GitHub aestro PR #1 · ci / tests", by_url="https://github.com/o/a/actions/runs/1")
+    ok = (lambda h: h["by"].startswith("GitHub aestro PR #1") and h["by_url"].endswith("/runs/1"))(status()["lanes"]["heavy"]["holders"][0])
+    write_meta(me, "heavy", "running", by="x", by_url="javascript:alert(1)")
+    ok = ok and status()["lanes"]["heavy"]["holders"][0]["by_url"] is None
+    write_meta(me, "heavy", "running")
+    return ok
+test("holder shows who started it; only github.com links", by_fields)
 test("newest log is selected and its tail is scrubbed",
      lambda: (lambda l: l["selected"] == "new.log" and "line1" in l["tail"] and "sk-or" not in l["tail"]
               and "example.com" not in l["tail"])(status()["logs"]))
@@ -446,6 +454,24 @@ def lane_keeps_exit_code():
 
 
 test("lane.py writes status on wait and hold, removes it on release", lane_meta_lifecycle)
+
+# ---- who started a lane run ----
+import importlib.util
+_spec = importlib.util.spec_from_file_location("lane_mod", LANE)
+lane_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(lane_mod)
+GH = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "o/aestro", "GITHUB_WORKFLOW": "swift", "GITHUB_JOB": "mac",
+      "GITHUB_RUN_ID": "42", "GITHUB_SERVER_URL": "https://github.com"}
+test("by: GitHub PR job names repo, PR, workflow/job and links the run",
+     lambda: lane_mod.started_by(dict(GH, GITHUB_REF="refs/pull/147/merge")) ==
+     {"by": "GitHub aestro PR #147 · swift / mac", "by_url": "https://github.com/o/aestro/actions/runs/42"})
+test("by: GitHub push job names the branch",
+     lambda: lane_mod.started_by(dict(GH, GITHUB_REF="refs/heads/main", GITHUB_REF_NAME="main"))["by"] ==
+     "GitHub aestro main · swift / mac")
+test("by: Claude session shows a short id",
+     lambda: lane_mod.started_by({"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "abcdef1234567"})["by"] == "Claude session abcdef12")
+test("by: KIT_LANE_OWNER wins", lambda: lane_mod.started_by(dict(GH, KIT_LANE_OWNER="thread X"))["by"] == "thread X")
+test("by: otherwise terminal", lambda: lane_mod.started_by({})["by"] == "terminal")
 test("lane.py records the light slot", lane_light_slot)
 test("lane.py still runs when status can't be written", lane_meta_error_is_harmless)
 test("lane.py keeps the exit code and cleans up", lane_keeps_exit_code)

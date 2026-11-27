@@ -2,6 +2,7 @@
 
 ## v0.4.2 (2026-11-27)
 - QA dashboard: `KIT_DASHBOARD_REPOS` (owner/repo, space or comma separated) lists open PRs from several repos in one list, newest first, each prefixed with its repo. Empty keeps today's behaviour (this checkout's repo). A repo that fails shows an error line; the others still list.
+- QA dashboard lane panels show who started each run: the GitHub job (repo, PR or branch, workflow / job, linked to the run), a Claude session (short id), or a terminal. `KIT_LANE_OWNER` overrides it (e.g. a thread name). `lane.py` records it.
 - Upgrade: set it in kit.env, then reinstall the LaunchAgent (`kit/tools/qa_dashboard.py --install-launchagent`) so the agent gets it.
 
 ## v0.4.1 (2026-11-27)
