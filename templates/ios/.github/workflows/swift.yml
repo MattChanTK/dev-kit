@@ -4,8 +4,8 @@
 # kit/ios/mac_pass.sh) so the new tree is checked. After a GitHub pass, the job writes the
 # same git note, so a same-tree retry is skipped.
 # Every job runs on your self-hosted Mac (labels self-hosted, macOS, mac); jobs wait while it
-# sleeps. A PR with the `ci-on-github` label (then remove and re-add ready-to-merge), or repo
-# variable MAC_RUNNER=offline, runs on GitHub-hosted: ubuntu-latest for the gate and
+# sleeps. A PR with the `ci-on-github` label (then remove and re-add ready-to-merge)
+# runs on GitHub-hosted: ubuntu-latest for the gate and
 # verdict, the xcode-27 image (iOS 27.2 SDK) for the Mac checks. No signing, no upload.
 #
 # A few-second gate decides (kit/ios/swift_gate.sh):
@@ -76,7 +76,7 @@ permissions:
 jobs:
   gate:
     name: mac pass gate
-    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 3
     outputs:
       decision: ${{ steps.check.outputs.decision }}
@@ -122,7 +122,7 @@ jobs:
     name: mac checks
     needs: gate
     if: needs.gate.outputs.decision == 'run'
-    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'xcode-27' }}
+    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'xcode-27' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 15 || 10 }}
     steps:
       - uses: actions/checkout@v4
@@ -239,7 +239,7 @@ jobs:
     name: swift ready
     needs: [gate, swift]
     if: always() && needs.gate.result == 'success'
-    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v4

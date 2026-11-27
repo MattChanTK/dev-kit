@@ -1,6 +1,6 @@
 # Tag a release automatically: on every push to main, if kit/VERSION names a tag that doesn't exist yet,
 # create that tag and a GitHub release with its CHANGELOG section. Bump kit/VERSION in the PR to release.
-# Runs on the self-hosted Mac (label mac); waits while it sleeps. Repo variable MAC_RUNNER=offline: ubuntu-latest.
+# Runs on the self-hosted Mac (label mac); waits while it sleeps.
 name: release
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 jobs:
   tag:
-    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: [self-hosted, macOS, mac]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

@@ -1,7 +1,7 @@
 # Changelog
 
 ## v0.4.0 (2026-11-27)
-- CI runs on your self-hosted Mac by default; jobs wait for it if it's asleep. A PR labelled `ci-on-github` runs on GitHub-hosted instead (ubuntu-latest, or xcode-27 for the Swift checks); repo variable `MAC_RUNNER=offline` does that for every job. Replaces the Ubuntu pick-runner job, which failed when hosted minutes ran out and could never list runners anyway (the workflow token lacks admin), and drops the duplicate "on Mac" backup jobs from `swift.yml`. No automatic fallback: GitHub has no queue timeout, and anything that checks the Mac needs a poller.
+- CI runs on your self-hosted Mac by default; jobs wait for it if it's asleep. A PR labelled `ci-on-github` runs on GitHub-hosted instead (ubuntu-latest, or xcode-27 for the Swift checks). Pushes to main (tests, release tag) always wait for the Mac. Replaces the Ubuntu pick-runner job, which failed when hosted minutes ran out and could never list runners anyway (the workflow token lacks admin), and drops the duplicate "on Mac" backup jobs from `swift.yml`. No automatic fallback: GitHub has no queue timeout, and anything that checks the Mac needs a poller.
 - `tests.yml` templates also run on `labeled`, so adding `ci-on-github` re-runs them.
 - New `kit/tools/mac_runner.sh register owner/repo label`: installs a runner for a repo as a launchd service.
 - `tests.yml` templates and dev-kit's own CI no longer run `git config --global` (on a self-hosted Mac it would overwrite your git identity); they set GIT_AUTHOR_*/GIT_COMMITTER_* instead.
