@@ -3,17 +3,10 @@
 # Mac pass (OPS-007). A later push does not start the Mac job; re-add the label (or run
 # kit/ios/mac_pass.sh) so the new tree is checked. After a GitHub pass, the job writes the
 # same git note, so a same-tree retry is skipped.
-# Runs on your self-hosted Mac when that runner is online (labels self-hosted, macOS,
-# mac); otherwise GitHub's xcode-27 image (iOS 27.2 SDK). See docs/TESTING.md.
-# No signing, no upload. A GitHub Mac minute costs about ten Linux minutes.
-#
-# The Ubuntu gate, pick-runner, and `swift ready` jobs cannot start when private-repo
-# minutes are exhausted. In that case the same gate and, when the decision is `run`,
-# the Mac checks run directly on the self-hosted runner, and a second job with the
-# required check name `swift ready` reports the verdict. The Mac job still runs only
-# when the gate says `run` (ready-to-merge added, or an explicit dispatch). A later
-# push does not start it. Backup jobs are mutually exclusive with the Ubuntu path, so
-# the checks never run twice in one workflow run.
+# Every job runs on your self-hosted Mac (labels self-hosted, macOS, mac) unless the repo
+# variable MAC_RUNNER is "offline"; then GitHub-hosted: ubuntu-latest for the gate and
+# verdict, the xcode-27 image (iOS 27.2 SDK) for the Mac checks. kit/tools/mac_runner.sh
+# heartbeat keeps MAC_RUNNER true from the Mac. No signing, no upload.
 #
 # A few-second Ubuntu gate decides (kit/ios/swift_gate.sh):
 #   - no app files changed (kit/ios/swift_gate.sh app-changed: app, tests, project, plist,
@@ -26,7 +19,7 @@
 # reports on every PR. Run by hand (workflow_dispatch) it honors a Mac pass for tests and Debug,
 # and can also run an unsigned Release build and the layout check in the same Mac job.
 # Timeouts: 10 minutes on a PR (tests and Debug), 15 when a dispatch may include layouts.
-# dev-kit template: set the env values below; "mac" in runs-on = your runner label (KIT_RUNNER_LABEL); keep in step with kit.env.
+# dev-kit template: set the env values below; "mac" in each runs-on = your runner label (KIT_RUNNER_LABEL); keep in step with kit.env.
 name: Swift
 env:
   KIT_XCODE_PROJECT: MyApp.xcodeproj      # change
@@ -79,12 +72,11 @@ concurrency:
 permissions:
   contents: write   # push refs/notes/mac-pass after a GitHub pass
   pull-requests: read   # the gate lists the PR's files
-  actions: read     # list self-hosted runners
 
 jobs:
   gate:
     name: mac pass gate
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MAC_RUNNER != 'offline' && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 3
     outputs:
       decision: ${{ steps.check.outputs.decision }}
@@ -125,82 +117,12 @@ jobs:
             echo "skip_tests=false" >> "${GITHUB_OUTPUT}"
           fi
           echo "Swift gate: ${decision}" | tee -a "${GITHUB_STEP_SUMMARY}"
-
-
-  # When GitHub cannot start the Ubuntu gate (minutes exhausted), run the same
-  # gate on the self-hosted Mac so a later `swift ready` job can still report.
-  gate-mac-direct:
-    name: mac pass gate on Mac
-    needs: gate
-    if: always() && needs.gate.result != 'success'
-    runs-on: [self-hosted, macOS, mac]
-    timeout-minutes: 3
-    outputs:
-      decision: ${{ steps.check.outputs.decision }}
-      skip_tests: ${{ steps.check.outputs.skip_tests }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: true   # read-only here except notes fetch; token can also write notes
-      - name: App files changed?
-        id: files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          if [ -z "${PR}" ]; then echo "app=true" >> "${GITHUB_OUTPUT}"; exit 0; fi
-          files=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename')
-          app=$(printf '%s\n' "${files}" | kit/ios/swift_gate.sh app-changed)
-          echo "app=${app}" >> "${GITHUB_OUTPUT}"
-      - id: check
-        env:
-          EVENT: ${{ github.event_name }}
-          ACTION: ${{ github.event.action }}
-          ADDED_LABEL: ${{ github.event.label.name }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          APP_CHANGED: ${{ steps.files.outputs.app }}
-          SKIP_TESTS: ${{ github.event.inputs.skip_tests }}
-          SKIP_RELEASE: ${{ github.event.inputs.skip_release }}
-          SKIP_LAYOUTS: ${{ github.event.inputs.skip_layouts }}
-        run: |
-          set -euo pipefail
-          decision=$(kit/ios/swift_gate.sh decide)
-          echo "decision=${decision}" >> "${GITHUB_OUTPUT}"
-          if [ "$(kit/ios/mac_pass_check.sh --local HEAD)" = skip ] || [ "${SKIP_TESTS:-}" = true ]; then
-            echo "skip_tests=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "skip_tests=false" >> "${GITHUB_OUTPUT}"
-          fi
-          echo "Swift gate: ${decision}" | tee -a "${GITHUB_STEP_SUMMARY}"
-
-  pick-runner:
-    name: mac runner
-    needs: gate
-    if: needs.gate.outputs.decision == 'run'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    outputs:
-      runner: ${{ steps.pick.outputs.runner }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - id: pick
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          runner=$(kit/ios/pick_mac_runner.sh)
-          echo "runner=${runner}" >> "${GITHUB_OUTPUT}"
-          echo "Mac runner: ${runner}" | tee -a "${GITHUB_STEP_SUMMARY}"
 
   swift:
     name: mac checks
-    needs: [gate, pick-runner]
-    if: needs.gate.outputs.decision == 'run' && needs.pick-runner.result == 'success'
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
+    needs: gate
+    if: needs.gate.outputs.decision == 'run'
+    runs-on: ${{ vars.MAC_RUNNER != 'offline' && fromJSON('["self-hosted","macOS","mac"]') || 'xcode-27' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 15 || 10 }}
     steps:
       - uses: actions/checkout@v4
@@ -313,128 +235,11 @@ jobs:
           echo "Layout check (project tool): tools/check_layouts.sh ${args[*]}"
           tools/check_layouts.sh "${args[@]}"
 
-  swift-mac-direct:
-    name: mac checks
-    needs: [gate, pick-runner, gate-mac-direct]
-    if: always() && ((needs.gate.result == 'success' && needs.gate.outputs.decision == 'run' && needs.pick-runner.result != 'success') || (needs.gate.result != 'success' && needs.gate-mac-direct.outputs.decision == 'run'))
-    runs-on: [self-hosted, macOS, mac]
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 15 || 10 }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: true   # push refs/notes/mac-pass
-
-      - name: Select Xcode 27.2
-        run: |
-          set -euo pipefail
-          if xcodebuild -version 2>/dev/null | head -1 | grep -q 'Xcode 27.2'; then
-            xcodebuild -version
-            exit 0
-          fi
-          if [ -d /Applications/Xcode_27.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_27.2.app
-            xcodebuild -version
-            exit 0
-          fi
-          echo "Xcode 27.2 is not selected on this runner."
-          xcodebuild -version || true
-          ls /Applications/Xcode*.app || true
-          exit 1
-
-      - name: Swift tests (KIT_TEST_CMD)
-        if: ((needs.gate.result == 'success' && needs.gate.outputs.skip_tests) || (needs.gate.result != 'success' && needs.gate-mac-direct.outputs.skip_tests)) != 'true'
-        run: bash -c "$KIT_TEST_CMD"
-
-      - name: Debug build (unsigned)
-        if: ((needs.gate.result == 'success' && needs.gate.outputs.skip_tests) || (needs.gate.result != 'success' && needs.gate-mac-direct.outputs.skip_tests)) != 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          set +e
-          kit/tools/lane.sh heavy -- xcodebuild -project "$KIT_XCODE_PROJECT" -scheme "$KIT_SCHEME" -configuration Debug \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build > build/debug.log 2>&1
-          status=$?
-          set -e
-          if [ "${status}" -ne 0 ] || ! grep -q "BUILD SUCCEEDED" build/debug.log; then
-            grep -E "error:" build/debug.log | sort -u | head -40
-            echo "DEBUG BUILD FAILED"
-            exit 1
-          fi
-          echo "DEBUG BUILD SUCCEEDED"
-          echo 1 > build/ran-swift-tests
-
-      - name: Record Mac pass
-        if: success() && ((needs.gate.result == 'success' && needs.gate.outputs.skip_tests) || (needs.gate.result != 'success' && needs.gate-mac-direct.outputs.skip_tests)) != 'true'
-        env:
-          MAC_PASS_SKIP_RUN: "1"
-          MAC_PASS_OK_IF_PUSH_FAILS: "1"
-        run: |
-          set -euo pipefail
-          if [ ! -f build/ran-swift-tests ]; then
-            echo "Tests did not run; not recording a Mac pass."
-            exit 0
-          fi
-          kit/ios/mac_pass.sh
-
-      - name: Release build (unsigned)
-        if: github.event_name == 'workflow_dispatch' && inputs.skip_release != true
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          set +e
-          kit/tools/lane.sh heavy -- xcodebuild -project "$KIT_XCODE_PROJECT" -scheme "$KIT_SCHEME" -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build > build/release.log 2>&1
-          status=$?
-          set -e
-          if [ "${status}" -ne 0 ] || ! grep -q "BUILD SUCCEEDED" build/release.log; then
-            grep -E "error:" build/release.log | sort -u | head -40
-            echo "RELEASE BUILD FAILED"
-            exit 1
-          fi
-          echo "RELEASE BUILD SUCCEEDED"
-
-      - name: Simulator layout check
-        if: github.event_name == 'workflow_dispatch' && inputs.skip_layouts != true
-        env:
-          LAYOUT_DEVICES: ${{ inputs.layout_devices }}
-          LAYOUT_TEXT_SIZE: ${{ inputs.layout_text_size }}
-          LAYOUT_ORIENTATION: ${{ inputs.layout_orientation }}
-          LAYOUT_PASS: ${{ inputs.layout_pass }}
-        run: |
-          set -euo pipefail
-          args=()
-          if [ -n "${LAYOUT_DEVICES// }" ]; then
-            while IFS= read -r line || [ -n "$line" ]; do
-              line="${line#"${line%%[![:space:]]*}"}"
-              line="${line%"${line##*[![:space:]]}"}"
-              [ -n "$line" ] && args+=(--device "$line")
-            done <<< "${LAYOUT_DEVICES}"
-          else
-            args+=(--github-phones)
-          fi
-          # These names have no spaces; commas or whitespace both work.
-          for item in ${LAYOUT_TEXT_SIZE//,/ }; do
-            [ -n "$item" ] && args+=(--text-size "$item")
-          done
-          for item in ${LAYOUT_ORIENTATION//,/ }; do
-            [ -n "$item" ] && args+=(--orientation "$item")
-          done
-          for item in ${LAYOUT_PASS//,/ }; do
-            [ -n "$item" ] && args+=(--pass "$item")
-          done
-          echo "Layout check (project tool): tools/check_layouts.sh ${args[*]}"
-          tools/check_layouts.sh "${args[@]}"
-
   ready:
     name: swift ready
-    needs: [gate, swift, swift-mac-direct]
+    needs: [gate, swift]
     if: always() && needs.gate.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MAC_RUNNER != 'offline' && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v4
@@ -443,21 +248,6 @@ jobs:
           persist-credentials: false
       - env:
           DECISION: ${{ needs.gate.outputs.decision }}
-          SWIFT_RESULT: ${{ needs.swift.result != 'skipped' && needs.swift.result || needs.swift-mac-direct.result }}
+          SWIFT_RESULT: ${{ needs.swift.result }}
         run: kit/ios/swift_gate.sh verdict | tee -a "${GITHUB_STEP_SUMMARY}"; exit "${PIPESTATUS[0]}"
 
-  ready-mac-direct:
-    name: swift ready
-    needs: [gate, gate-mac-direct, swift-mac-direct]
-    if: always() && needs.gate.result != 'success'
-    runs-on: [self-hosted, macOS, mac]
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - env:
-          DECISION: ${{ needs.gate-mac-direct.outputs.decision }}
-          SWIFT_RESULT: ${{ needs.swift-mac-direct.result }}
-        run: kit/ios/swift_gate.sh verdict | tee -a "${GITHUB_STEP_SUMMARY}"; exit "${PIPESTATUS[0]}"

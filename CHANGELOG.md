@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0 (2026-11-27)
+- CI runs on your self-hosted Mac first, GitHub-hosted only as fallback. Every job's `runs-on` reads repo variable `MAC_RUNNER` (unset or `online` = Mac, `offline` = ubuntu-latest, or xcode-27 for the Mac checks). Replaces the Ubuntu pick-runner job, which failed when hosted minutes ran out and could never list runners anyway (the workflow token lacks admin), and drops the duplicate "on Mac" backup jobs from `swift.yml`.
+- New `kit/tools/mac_runner.sh`: `heartbeat` on the Mac (LaunchAgent via `install-launchagent`) sets `MAC_RUNNER` from each runner's real status, and `offline` on shutdown or logout; `register owner/repo label` installs a runner for a repo; `status`, `set`, `sync`.
+- `tests.yml` templates and dev-kit's own CI no longer run `git config --global` (on a self-hosted Mac it would overwrite your git identity); they set GIT_AUTHOR_*/GIT_COMMITTER_* instead.
+- dev-kit's own tests and release (tag `v<kit/VERSION>` on merge) run on the Mac too.
+- Upgrade: copy the new `tests.yml` / `swift.yml` (keep your label and env values), `kit/tools/mac_runner.sh register owner/repo <label>` if the repo has no runner, add the repo to `~/.config/kit-mac-runner/repos`, `install-launchagent` once per Mac. `pick_mac_runner.sh` stays for now; nothing calls it.
+
 ## v0.3.3 (2026-11-27)
 - `kit/ios/test_swift_gate.sh` runs in a throwaway repo, so a real Mac pass note on the caller's HEAD no longer turns "run" into "skip" (it failed in Aestro).
 - `kit/ios/swift_gate.sh`: the wait message names `KIT_MAC_PASS_CMD` (default `kit/ios/mac_pass.sh`), for projects that keep their own mac_pass.

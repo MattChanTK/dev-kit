@@ -1,5 +1,6 @@
 # Tag a release automatically: on every push to main, if kit/VERSION names a tag that doesn't exist yet,
 # create that tag and a GitHub release with its CHANGELOG section. Bump kit/VERSION in the PR to release.
+# Runs on the self-hosted Mac (label mac) unless the repo variable MAC_RUNNER is "offline"; then ubuntu-latest.
 name: release
 on:
   push:
@@ -8,7 +9,7 @@ permissions:
   contents: write
 jobs:
   tag:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MAC_RUNNER != 'offline' && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

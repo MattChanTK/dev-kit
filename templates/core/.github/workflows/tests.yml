@@ -1,5 +1,8 @@
 # Fast checks on every PR and push to main: kit/tools/check.sh (kit tests + KIT_CHECKS in kit.env).
 # Make `tests` a required check on main.
+# Runs on your self-hosted Mac (label "mac" = KIT_RUNNER_LABEL) unless the repo variable
+# MAC_RUNNER is "offline"; then ubuntu-latest. kit/tools/mac_runner.sh keeps MAC_RUNNER true.
+# No `git config --global`: on your Mac that would change your own git identity.
 name: tests
 on:
   pull_request:
@@ -7,12 +10,16 @@ on:
     branches: [main]
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.MAC_RUNNER != 'offline' && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
+    env:
+      GIT_AUTHOR_NAME: ci
+      GIT_AUTHOR_EMAIL: ci@example.com
+      GIT_COMMITTER_NAME: ci
+      GIT_COMMITTER_EMAIL: ci@example.com
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: git config --global user.email ci@example.com && git config --global user.name ci
       - run: python3 kit/tools/scan_secrets.py --all
       - run: touch CLAUDE.local.md && kit/tools/check.sh
