@@ -22,7 +22,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/check.sh` | kit tests + the repo's `KIT_CHECKS` |
 | `kit/tools/kit.sh` | status / update / contribute |
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME`; commands from kit.env; queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
-| `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters, log tails, load and swap, open PRs, booted simulators when Xcode is there; LaunchAgent install |
+| `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (and who started each: GitHub job, Claude session or terminal), log tails, load and swap, open PRs (one list over `KIT_DASHBOARD_REPOS`), booted simulators when Xcode is there; LaunchAgent install |
 | `kit/tools/mac_runner.sh` | `register owner/repo label`: adds a self-hosted Mac runner for a repo (launchd service) |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
 | `kit/ios/check_layouts.sh` | simulator driver: phones x text sizes x shots, waits for the app's dump, screenshots, checks with layout_rules.py |
