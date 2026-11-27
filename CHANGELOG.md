@@ -1,7 +1,7 @@
 # Changelog
 
 ## v0.2.1 (2026-11-27)
-- test_worktree.sh: unset KIT_MAIN_BRANCH so `check.sh` passes in projects whose kit.env sets a main branch other than `main` (e.g. `master`).
+- check.sh: kit self-tests run without the project's settings (all KIT_* plus whatever kit.env / .env.local exported, and KIT_NO_ENV=1). Fixes worktree test failing in projects with `KIT_MAIN_BRANCH=master`.
 - Upgrade: nothing to do.
 
 ## v0.1.1 (2026-11-27)
