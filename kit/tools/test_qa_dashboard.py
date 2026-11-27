@@ -293,6 +293,14 @@ test("scrub hides CLAUDE.local.md values", lambda: "MYDEVICE42" not in qd.scrub(
 test("plist has the label and no token",
      lambda: (lambda p: p["Label"] == "com.kit.qa-dashboard" and TOKEN not in json.dumps(p)
               and p["ProgramArguments"][1].endswith("qa_dashboard.py"))(qd.launchagent_plist(8765, LANES, LOGS)))
+def plist_title(title):
+    saved, qd.TITLE = qd.TITLE, title
+    try:
+        return qd.launchagent_plist(8765, LANES, LOGS)["EnvironmentVariables"].get("KIT_DASHBOARD_TITLE")
+    finally:
+        qd.TITLE = saved
+test("plist carries the page title", lambda: plist_title("Demo QA") == "Demo QA")
+test("plist leaves out an empty title", lambda: plist_title("") is None)
 
 srv.shutdown()
 
