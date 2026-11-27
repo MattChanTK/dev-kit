@@ -18,8 +18,8 @@ is "logic not ui" "$(printf 'App/Model.swift\n' | "$gate" ui-changed)" false
 is "no app files" "$(EVENT=pull_request APP_CHANGED=false "$gate" decide)" none
 is "override" "$(EVENT=pull_request APP_CHANGED=true LABELS=skip-swift "$gate" decide)" override
 is "no label waits" "$(EVENT=pull_request APP_CHANGED=true LABELS= "$gate" decide 2>/dev/null)" wait
-is "label added runs" "$(EVENT=pull_request ACTION=labeled ADDED_LABEL=ready-to-merge APP_CHANGED=true LABELS=ready-to-merge "$gate" decide 2>/dev/null)" run
-is "push after label waits" "$(EVENT=pull_request ACTION=synchronize APP_CHANGED=true LABELS=ready-to-merge "$gate" decide 2>/dev/null)" wait
+is "label added runs" "$(EVENT=pull_request ACTION=labeled ADDED_LABEL=run-swift-checks APP_CHANGED=true LABELS=run-swift-checks "$gate" decide 2>/dev/null)" run
+is "push after label waits" "$(EVENT=pull_request ACTION=synchronize APP_CHANGED=true LABELS=run-swift-checks "$gate" decide 2>/dev/null)" wait
 DECISION=wait "$gate" verdict >/dev/null; is "wait blocks" $? 1
 is "wait names the default mac pass" "$(DECISION=wait "$gate" verdict | grep -c 'Run kit/ios/mac_pass.sh')" 1
 is "wait names KIT_MAC_PASS_CMD" "$(DECISION=wait KIT_MAC_PASS_CMD=tools/mac_pass.sh "$gate" verdict | grep -c 'Run tools/mac_pass.sh')" 1

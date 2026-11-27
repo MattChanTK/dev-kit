@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Swift workflow's merge gate (OPS-007). GitHub's Mac job runs only when the
-# ready-to-merge label is added (not on later pushes). A new commit stays blocked
+# run-swift-checks label is added (not on later pushes). A new commit stays blocked
 # until the label is added again or a Mac pass note exists for the new tree.
 #   kit/ios/swift_gate.sh decide   env EVENT, ACTION, ADDED_LABEL, LABELS (comma list),
 #     APP_CHANGED (true/false), SKIP_TESTS/SKIP_RELEASE/SKIP_LAYOUTS (dispatch inputs);
@@ -15,7 +15,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/../tools/lib.sh"
-ready=ready-to-merge override=skip-swift
+ready=run-swift-checks override=skip-swift
 has_label() { case ",${LABELS:-}," in *",$1,"*) return 0 ;; esac; return 1; }
 wanted() { [ "${1:-}" != true ]; }   # empty or false means the step is wanted
 mac_pass() { "$here/mac_pass_check.sh" HEAD; }

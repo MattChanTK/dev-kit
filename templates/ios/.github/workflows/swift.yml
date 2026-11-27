@@ -1,19 +1,19 @@
 # Swift tests and an unsigned Debug build for pull requests that touch the app (OPS-006),
-# run only when the ready-to-merge label is added and skipped when the tree already has a
+# run only when the run-swift-checks label is added and skipped when the tree already has a
 # Mac pass (OPS-007). A later push does not start the Mac job; re-add the label (or run
 # kit/ios/mac_pass.sh) so the new tree is checked. After a GitHub pass, the job writes the
 # same git note, so a same-tree retry is skipped.
 # Every job runs on your self-hosted Mac (labels self-hosted, macOS, mac); jobs wait while it
-# sleeps. A PR with the `ci-on-github` label (then remove and re-add ready-to-merge)
+# sleeps. A PR with the `ci-on-github` label (then remove and re-add run-swift-checks)
 # runs on GitHub-hosted: ubuntu-latest for the gate and
 # verdict, the xcode-27 image (iOS 27.2 SDK) for the Mac checks. No signing, no upload.
 #
 # A few-second gate decides (kit/ios/swift_gate.sh):
 #   - no app files changed (kit/ios/swift_gate.sh app-changed: app, tests, project, plist,
 #     xcconfig, Package.swift/resolved, or scripts the Mac job runs): nothing to do;
-#   - no `ready-to-merge` label yet, or the label was already on and a new commit landed:
+#   - no `run-swift-checks` label yet, or the label was already on and a new commit landed:
 #     the Mac job waits and `swift ready` fails (merge blocked);
-#   - `ready-to-merge` is added, or a Mac pass already exists for this tree: skip or run;
+#   - `run-swift-checks` is added, or a Mac pass already exists for this tree: skip or run;
 #   - `skip-swift` label: explicit override, `swift ready` passes without a check.
 # `swift ready` is the one check to make required on main. The workflow has no path filter, so it
 # reports on every PR. Run by hand (workflow_dispatch) it honors a Mac pass for tests and Debug,
@@ -65,8 +65,8 @@ on:
         type: string
 
 concurrency:
-  # Another label's run gets its own group, so it never cancels a ready-to-merge run.
-  group: swift-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'ready-to-merge') && github.run_id || 'pr' }}
+  # Another label's run gets its own group, so it never cancels a run-swift-checks run.
+  group: swift-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'run-swift-checks') && github.run_id || 'pr' }}
   cancel-in-progress: true
 
 permissions:

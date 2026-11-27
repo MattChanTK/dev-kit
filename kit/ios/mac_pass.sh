@@ -2,7 +2,7 @@
 # Mac pass (OPS-007): runs what the Swift workflow runs (KIT_TEST_CMD and an unsigned Debug build) on this Mac,
 # then records the pass for HEAD's tree as a git note (refs/notes/mac-pass) and pushes that note.
 # A PR whose head has the same tree then skips the Swift workflow's Mac job, saving GitHub macOS minutes.
-# GitHub runs that job only once a PR has the ready-to-merge label. Needs a clean checkout (the tree tested is the tree recorded). Pushes only the note, never a branch.
+# GitHub runs that job only once a PR has the run-swift-checks label. Needs a clean checkout (the tree tested is the tree recorded). Pushes only the note, never a branch.
 # --no-push: record the note locally only. 
 set -uo pipefail
 source "$(dirname "$0")/../tools/lib.sh"

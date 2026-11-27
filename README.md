@@ -29,7 +29,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/ios/build.sh`, `release_check.sh`, `release_gate.py` | unsigned Debug/Release builds with same-SHA stamps; release steps (same SHA, build number vs TestFlight, phone count) |
 | `kit/ios/xcodebuild.sh`, `simctl.sh` | lane-guarded wrappers |
 | `kit/ios/ship.sh` | build, install, open on the iPhone |
-| `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `ready-to-merge` label gate (`pick_mac_runner.sh` is unused since v0.4.0) |
+| `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `run-swift-checks` label gate (`pick_mac_runner.sh` is unused since v0.4.0) |
 | `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
 | `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), CLAUDE.md iOS section, new-testers text |
@@ -38,6 +38,6 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 
 Not harvested (Aestro-only): its test selection map and compile cache. A project plugs its own selector in with KIT_QA_SELECT.
 
-Mac-first CI: every workflow job runs on your self-hosted Mac. If the Mac is asleep, jobs wait for it (GitHub has no queue timeout or runner fallback). To run a PR on GitHub-hosted instead, add the `ci-on-github` label (an agent can too, when the Mac is asleep or busy); for the Swift check, then remove and re-add `ready-to-merge`. Pushes to main have no PR, so they wait for the Mac. Personal accounts have no shared runners: `kit/tools/mac_runner.sh register owner/repo mac` once per repo.
+Mac-first CI: every workflow job runs on your self-hosted Mac. If the Mac is asleep, jobs wait for it (GitHub has no queue timeout or runner fallback). To run a PR on GitHub-hosted instead, add the `ci-on-github` label (an agent can too, when the Mac is asleep or busy); for the Swift check, then remove and re-add `run-swift-checks`. Pushes to main have no PR, so they wait for the Mac. Personal accounts have no shared runners: `kit/tools/mac_runner.sh register owner/repo mac` once per repo.
 
 Per-repo settings: `kit.env` (tracked). Secrets: `.env.local`, `CLAUDE.local.md` (git-ignored). Never commit secrets here.
