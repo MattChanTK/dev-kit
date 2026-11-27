@@ -21,6 +21,8 @@ register() {        # repo label
     (cd "$dir" && ./config.sh --unattended --url "https://github.com/$repo" --token "$token" \
         --name "$label-$(hostname -s)" --labels "$label" --replace >/dev/null)
     (cd "$dir" && ./svc.sh install >/dev/null && ./svc.sh start >/dev/null)
+    # svc.sh start can load the agent without running it; kickstart makes it listen now.
+    launchctl kickstart "gui/$(id -u)/$(basename "$(cat "$dir/.service")" .plist)"
     echo "Runner for $repo (label $label) installed in $dir and started."
 }
 
