@@ -11,6 +11,9 @@ No network, no secrets.
 """
 import os
 import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from kit_env import load_kit_env  # noqa: E402
+load_kit_env()
 
 
 def required_phones(track):

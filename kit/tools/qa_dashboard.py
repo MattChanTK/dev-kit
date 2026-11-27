@@ -34,6 +34,9 @@ import tempfile
 import threading
 import time
 import urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit_env import load_kit_env  # noqa: E402
+load_kit_env()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
