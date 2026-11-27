@@ -2,12 +2,14 @@
 # kit/ios/swift_gate.sh decisions and path matching, with made-up settings.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-gate="$here/swift_gate.sh"
 export KIT_NO_ENV=1 KIT_APP_FILE_RE='^(App/|App\.xcodeproj/|tests/)' KIT_UI_FILE_RE='^App/.*View\.swift$'
 checks=0 fails=0
-# Run in a throwaway repo with no Mac pass notes: in a real checkout, a note on HEAD's tree turns "run" into "skip".
+# Run copies of the gate in a throwaway repo with no Mac pass notes: mac_pass_check.sh reads the repo it lives in, so in a
+# real checkout a note on HEAD's tree (e.g. right after a Mac pass) turns "run" into "skip".
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 git -C "$tmp" init -q && git -C "$tmp" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init && cd "$tmp"
+mkdir -p "$tmp/ios" "$tmp/tools" && cp "$here/swift_gate.sh" "$here/mac_pass_check.sh" "$tmp/ios/" && cp "$here/../tools/lib.sh" "$tmp/tools/"
+gate="$tmp/ios/swift_gate.sh"
 is() { checks=$((checks+1)); [ "$2" = "$3" ] || { fails=$((fails+1)); echo "FAIL $1: got '$2' want '$3'"; }; }
 is "app file" "$(printf 'App/A.swift\n' | "$gate" app-changed)" true
 is "docs only" "$(printf 'docs/x.md\nREADME.md\n' | "$gate" app-changed)" false

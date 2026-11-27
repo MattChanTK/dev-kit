@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.4 (2026-11-27)
+- `kit/ios/test_swift_gate.sh` runs copies of the gate (swift_gate.sh, mac_pass_check.sh, lib.sh) inside its throwaway repo. v0.3.3's fix was not enough: mac_pass_check.sh reads the repo it lives in, not the current folder, so the test still failed right after a Mac pass on the caller's tree.
+- Upgrade: optional (test-only).
+
 ## v0.3.3 (2026-11-27)
 - `kit/ios/test_swift_gate.sh` runs in a throwaway repo, so a real Mac pass note on the caller's HEAD no longer turns "run" into "skip" (it failed in Aestro).
 - `kit/ios/swift_gate.sh`: the wait message names `KIT_MAC_PASS_CMD` (default `kit/ios/mac_pass.sh`), for projects that keep their own mac_pass.
