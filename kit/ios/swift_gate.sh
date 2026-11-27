@@ -19,6 +19,7 @@ ready=ready-to-merge override=skip-swift
 has_label() { case ",${LABELS:-}," in *",$1,"*) return 0 ;; esac; return 1; }
 wanted() { [ "${1:-}" != true ]; }   # empty or false means the step is wanted
 mac_pass() { "$here/mac_pass_check.sh" HEAD; }
+mac_pass_cmd=${KIT_MAC_PASS_CMD:-kit/ios/mac_pass.sh}   # what the wait message tells you to run
 
 # Paths that need the Swift check (KIT_APP_FILE_RE in kit.env, an ERE). Others print false.
 APP_FILE_RE=${KIT_APP_FILE_RE:?set KIT_APP_FILE_RE in kit.env}
@@ -52,7 +53,7 @@ verdict)
         override) echo "Swift check skipped by the $override label." ;;
         run) [ "${SWIFT_RESULT:-}" = "success" ] && echo "Swift tests and Debug build passed: ready to merge." \
                  || { echo "Swift tests or Debug build: ${SWIFT_RESULT:-not run}. Merge blocked."; exit 1; } ;;
-        wait) echo "Not checked yet. Run kit/ios/mac_pass.sh on the Mac, then add the $ready label (remove and add it again if a new commit landed after it was added). Or $override to merge without a check. Merge blocked."; exit 1 ;;
+        wait) echo "Not checked yet. Run $mac_pass_cmd on the Mac, then add the $ready label (remove and add it again if a new commit landed after it was added). Or $override to merge without a check. Merge blocked."; exit 1 ;;
         *) echo "Unknown decision '${DECISION:-}'. Merge blocked."; exit 1 ;;
     esac ;;
 app-changed)

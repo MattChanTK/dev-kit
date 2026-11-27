@@ -594,7 +594,9 @@ def launchagent_plist(port, ldir, qa_logs):
     return {"Label": LABEL,
             "ProgramArguments": ["/usr/bin/python3", os.path.abspath(__file__), "--port", str(port)],
             "WorkingDirectory": ROOT, "RunAtLoad": True, "KeepAlive": True, "ProcessType": "Background",
-            "EnvironmentVariables": {"PATH": path_env, "KIT_LANE_DIR": ldir, "KIT_QA_LOG_DIR": qa_logs},
+            # The agent doesn't load kit.env, so the title travels here.
+            "EnvironmentVariables": {"PATH": path_env, "KIT_LANE_DIR": ldir, "KIT_QA_LOG_DIR": qa_logs,
+                                     **({"KIT_DASHBOARD_TITLE": TITLE} if TITLE else {})},
             "StandardOutPath": logfile, "StandardErrorPath": logfile}
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.3 (2026-11-27)
+- `kit/ios/test_swift_gate.sh` runs in a throwaway repo, so a real Mac pass note on the caller's HEAD no longer turns "run" into "skip" (it failed in Aestro).
+- `kit/ios/swift_gate.sh`: the wait message names `KIT_MAC_PASS_CMD` (default `kit/ios/mac_pass.sh`), for projects that keep their own mac_pass.
+- `kit/tools/qa_dashboard.py --install-launchagent` puts `KIT_DASHBOARD_TITLE` in the agent's environment; the agent never loaded kit.env, so the page said "QA".
+- Upgrade: optional. Set `KIT_MAC_PASS_CMD` if your mac pass isn't `kit/ios/mac_pass.sh`; reinstall the dashboard LaunchAgent to get the title.
+
 ## v0.3.2 (2026-11-27)
 - iOS add-on is opt-in for kit/ too: `install.sh` copies `kit/ios/` only with `--ios`; `kit.sh update` refreshes `kit/ios/` only in projects that have it, and a project without it has no "local edits". `kit.sh contribute` from such a project keeps dev-kit's `kit/ios/`. New `test_kit.sh`.
 - Upgrade: non-iOS projects may `git rm -r kit/ios` after updating.
