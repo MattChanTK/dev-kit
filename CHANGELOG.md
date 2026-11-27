@@ -7,7 +7,7 @@
 - `tests.yml` templates also run on `labeled`, so adding `ci-on-github` re-runs them.
 - New `kit/tools/mac_runner.sh register owner/repo label`: installs a runner for a repo as a launchd service.
 - `tests.yml` templates and dev-kit's own CI no longer run `git config --global` (on a self-hosted Mac it would overwrite your git identity); they set GIT_AUTHOR_*/GIT_COMMITTER_* instead.
-- dev-kit's own tests and release (tag `v<kit/VERSION>` on merge) run on the Mac too.
+- dev-kit's own tests and release (tag `v<kit/VERSION>` on merge) run on the Mac too. If the Mac is away, run `release` by hand with `run_on_github` ticked (ubuntu-latest).
 - Upgrade: copy the new `tests.yml` / `swift.yml` (keep your label and env values), and `kit/tools/mac_runner.sh register owner/repo <label>` if the repo has no runner. `pick_mac_runner.sh` stays for now; nothing calls it.
 
 ## v0.3.4 (2026-11-27)
