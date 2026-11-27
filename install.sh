@@ -1,10 +1,11 @@
 #!/bin/bash
 # Add dev-kit to a repo: copies kit/ (pinned to this checkout's tag) and, only where missing, the starter docs and settings.
-#   ./install.sh <path to target repo>
+#   ./install.sh <path to target repo> [--ios]
 # Never overwrites a file that is already there. Commits nothing. Later upgrades: kit/tools/kit.sh update.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
-dst=${1:?usage: ./install.sh <target repo>}
+dst=${1:?usage: ./install.sh <target repo> [--ios]}
+ios=0; [ "${2:-}" = --ios ] && ios=1
 [ -d "$dst/.git" ] || [ -f "$dst/.git" ] || { echo "$dst is not a git repo"; exit 1; }
 tag=$(git -C "$src" describe --tags --exact-match 2>/dev/null || true)
 [ -n "$tag" ] || { echo "Check out a release tag first (git checkout vX.Y.Z)"; exit 1; }
@@ -17,6 +18,15 @@ while IFS= read -r f; do
     [ -e "$dst/$rel" ] && continue
     mkdir -p "$dst/$(dirname "$rel")"; cp -p "$f" "$dst/$rel"; added+=("$rel")
 done < <(find "$src/templates/core" -type f)
+if [ $ios -eq 1 ]; then
+    while IFS= read -r f; do
+        rel=${f#"$src/templates/ios/"}
+        [ "$rel" = CLAUDE.ios.md ] && continue
+        [ -e "$dst/$rel" ] && continue
+        mkdir -p "$dst/$(dirname "$rel")"; cp -p "$f" "$dst/$rel"; added+=("$rel")
+    done < <(find "$src/templates/ios" -type f)
+    grep -q '^## iOS (kit/ios/)' "$dst/CLAUDE.md" || { cat "$src/templates/ios/CLAUDE.ios.md" >> "$dst/CLAUDE.md"; added+=("CLAUDE.md iOS section"); }
+fi
 if [ ! -e "$dst/kit.env" ]; then
     sed "s/myproject/$(basename "$(cd "$dst" && pwd)")/g" "$dst/kit.env.example" > "$dst/kit.env"; added+=(kit.env)
 fi
