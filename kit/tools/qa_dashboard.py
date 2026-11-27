@@ -13,6 +13,10 @@ startup and about every 60 s with the current LAN address (ipconfig getifaddr
 en0, otherwise the first non-loopback IPv4). The token is kept and is never
 printed or logged. No controls: the page only reads.
 
+Open PRs come from gh for every repo in KIT_DASHBOARD_REPOS (owner/repo, space
+or comma separated; default: this checkout's own repo), one list, each prefixed
+with its repo.
+
 Lane state comes from tools/lane.py's <lock dir>/meta/<pid>.json files; dead
 pids are dropped. Python 3.9+, standard library only.
 """
@@ -53,6 +57,16 @@ def _toplevel():
 
 ROOT = _toplevel()   # the project repo that vendors kit/
 TITLE = os.environ.get("KIT_DASHBOARD_TITLE") or ("%s QA" % os.environ.get("KIT_PROJECT", "")).strip()
+REPOS_RAW = os.environ.get("KIT_DASHBOARD_REPOS", "")
+
+
+def dashboard_repos(raw):
+    """owner/repo names from KIT_DASHBOARD_REPOS; [None] (this checkout's repo) when empty."""
+    names = [r for r in re.split(r"[\s,]+", raw or "") if r]
+    bad = [r for r in names if not re.fullmatch(r"[\w.-]+/[\w.-]+", r)]
+    if bad:
+        raise SystemExit("KIT_DASHBOARD_REPOS: not owner/repo: %s" % " ".join(bad))
+    return names or [None]
 DEFAULT_PORT = 8765
 COOKIE = "qa_token"
 LABEL = "com.kit.qa-dashboard"
@@ -443,25 +457,43 @@ def checks_summary(rollup):
     return s
 
 
-def open_prs():
+def repo_label(repo):
+    return repo.split("/", 1)[1] if repo else os.path.basename(ROOT)
+
+
+def open_prs(repo=None, runner=None):
     fields = "number,title,headRefName,author,isDraft,updatedAt,url,reviewDecision,statusCheckRollup"
-    out = run(["gh", "pr", "list", "--state", "open", "--limit", "30", "--json", fields], timeout=30, cwd=ROOT)
+    argv = ["gh", "pr", "list", "--state", "open", "--limit", "30", "--json", fields] + (["--repo", repo] if repo else [])
+    out = (runner or (lambda a: run(a, timeout=30, cwd=ROOT)))(argv)
     if out.returncode != 0:
         raise RuntimeError("gh exited %d" % out.returncode)
     prs = []
     for p in json.loads(out.stdout):
-        prs.append({"number": p.get("number"), "title": scrub(p.get("title") or ""), "branch": p.get("headRefName"),
+        prs.append({"repo": repo_label(repo), "number": p.get("number"), "title": scrub(p.get("title") or ""), "branch": p.get("headRefName"),
                     "author": (p.get("author") or {}).get("login"), "draft": p.get("isDraft"),
                     "updated_at": p.get("updatedAt"), "url": p.get("url"), "review": p.get("reviewDecision"),
                     "checks": checks_summary(p.get("statusCheckRollup"))})
     return prs
 
 
+def all_open_prs(repos, fetch=open_prs):
+    """One list over every repo, newest update first; a repo that fails adds an error line, the rest still show."""
+    items, errors = [], []
+    for repo in repos:
+        try:
+            items.extend(fetch(repo))
+        except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
+            errors.append("%s: gh pr list failed: %s" % (repo_label(repo), e if isinstance(e, RuntimeError) else type(e).__name__))
+    items.sort(key=lambda p: p.get("updated_at") or "", reverse=True)
+    return {"items": items, "updated_at": time.time(), "error": "; ".join(errors) or None}
+
+
 class Cache:
     """Slow facts (health, PRs) refreshed in background threads so /api/status stays fast."""
 
-    def __init__(self):
+    def __init__(self, repos=None):
         self.lock = threading.Lock()
+        self.repos = repos or [None]
         self.health = {"updated_at": None, "load": None, "swap": None, "simulators": None, "errors": ["starting"]}
         self.prs = {"items": [], "updated_at": None, "error": "starting"}
 
@@ -471,11 +503,7 @@ class Cache:
             self.health = h
 
     def refresh_prs(self):
-        try:
-            p = {"items": open_prs(), "updated_at": time.time(), "error": None}
-        except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as e:
-            with self.lock:
-                p = dict(self.prs, error="gh pr list failed: %s" % (e if isinstance(e, RuntimeError) else type(e).__name__))
+        p = all_open_prs(self.repos)
         with self.lock:
             self.prs = p
 
@@ -599,7 +627,8 @@ def launchagent_plist(port, ldir, qa_logs):
             "WorkingDirectory": ROOT, "RunAtLoad": True, "KeepAlive": True, "ProcessType": "Background",
             # The agent doesn't load kit.env, so the title travels here.
             "EnvironmentVariables": {"PATH": path_env, "KIT_LANE_DIR": ldir, "KIT_QA_LOG_DIR": qa_logs,
-                                     **({"KIT_DASHBOARD_TITLE": TITLE} if TITLE else {})},
+                                     **({"KIT_DASHBOARD_TITLE": TITLE} if TITLE else {}),
+                                     **({"KIT_DASHBOARD_REPOS": REPOS_RAW} if REPOS_RAW else {})},
             "StandardOutPath": logfile, "StandardErrorPath": logfile}
 
 
@@ -642,7 +671,7 @@ def main(argv=None):
     LOCAL_VALUES = local_secret_values()
     cdir = config_dir()
     token = load_token(cdir)
-    cache = Cache()
+    cache = Cache(dashboard_repos(REPOS_RAW))
     cache.start()
     srv = make_server(args.host, args.port, token, lane_dir(), log_dir(), cache)
     port = srv.server_address[1]
@@ -718,7 +747,7 @@ function health(box,h){
 function prs(box,p){
   box.replaceChildren();
   if(!p.items.length)box.append(el("div","dim",p.error?"":"No open PRs"));
-  for(const x of p.items){const r=el("div","row");const a=el("a","",`#${x.number} ${x.title}`);a.href=x.url;a.target="_blank";a.rel="noreferrer";r.append(a);
+  for(const x of p.items){const r=el("div","row");const a=el("a","",`${x.repo} #${x.number} ${x.title}`);a.href=x.url;a.target="_blank";a.rel="noreferrer";r.append(a);
     const c=x.checks,meta=el("div","dim");
     meta.append(el("span","pill "+(c.fail?"bad":c.pending?"warn":"ok"),c.fail?`${c.fail} failing`:c.pending?`${c.pending} pending`:`${c.pass} passed`));
     if(x.draft)meta.append(el("span","pill","draft"));if(x.review)meta.append(el("span","pill",x.review.toLowerCase().replace("_"," ")));

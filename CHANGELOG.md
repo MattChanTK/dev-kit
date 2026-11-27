@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.2 (2026-11-27)
+- QA dashboard: `KIT_DASHBOARD_REPOS` (owner/repo, space or comma separated) lists open PRs from several repos in one list, newest first, each prefixed with its repo. Empty keeps today's behaviour (this checkout's repo). A repo that fails shows an error line; the others still list.
+- Upgrade: set it in kit.env, then reinstall the LaunchAgent (`kit/tools/qa_dashboard.py --install-launchagent`) so the agent gets it.
+
 ## v0.4.1 (2026-11-27)
 - Kit Python tools that read settings (`scan_secrets.py`, `qa_dashboard.py`, `ios/asc_build_number.py`, `ios/release_gate.py`) load the project's `kit.env` themselves (new `kit/tools/kit_env.py`), so `python3 kit/tools/scan_secrets.py` works without a wrapper. Values already in the environment win; `KIT_NO_ENV=1` turns it off. Before, run directly they missed e.g. `KIT_PUBLIC_SETTINGS` and flagged public values.
 - Upgrade: none needed. Wrappers that exported kit.env for these tools can go.
