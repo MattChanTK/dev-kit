@@ -10,8 +10,8 @@ for setup_file in CLAUDE.local.md .env.local; do
     if [ ! -f "$setup_file" ] && [ -f "$main_checkout/$setup_file" ]; then cp -p "$main_checkout/$setup_file" "$setup_file"; fi
 done
 
-[ -f kit.env ] && { set -a; source kit.env; set +a; }
-[ -f .env.local ] && { set -a; source .env.local; set +a; }
+[ -z "${KIT_NO_ENV:-}" ] && [ -f kit.env ] && { set -a; source kit.env; set +a; }
+[ -z "${KIT_NO_ENV:-}" ] && [ -f .env.local ] && { set -a; source .env.local; set +a; }
 
 # load_local KEY…: export each KEY=value line from the git-ignored CLAUDE.local.md; exit if one is missing.
 load_local() {
