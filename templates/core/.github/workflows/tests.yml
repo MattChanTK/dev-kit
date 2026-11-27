@@ -1,16 +1,17 @@
 # Fast checks on every PR and push to main: kit/tools/check.sh (kit tests + KIT_CHECKS in kit.env).
 # Make `tests` a required check on main.
-# Runs on your self-hosted Mac (label "mac" = KIT_RUNNER_LABEL) unless the repo variable
-# MAC_RUNNER is "offline"; then ubuntu-latest. kit/tools/mac_runner.sh keeps MAC_RUNNER true.
+# Runs on the self-hosted Mac (label "mac" = KIT_RUNNER_LABEL); jobs wait while it sleeps.
+# A PR with the `use-github` label, or repo variable MAC_RUNNER=offline, runs on ubuntu-latest.
 # No `git config --global`: on your Mac that would change your own git identity.
 name: tests
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]   # labeled: adding use-github re-runs
   push:
     branches: [main]
 jobs:
   tests:
-    runs-on: ${{ vars.MAC_RUNNER != 'offline' && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'use-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
       GIT_AUTHOR_NAME: ci

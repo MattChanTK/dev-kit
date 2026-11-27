@@ -23,13 +23,13 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/kit.sh` | status / update / contribute |
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME`; commands from kit.env; queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
 | `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters, log tails, load and swap, open PRs, booted simulators when Xcode is there; LaunchAgent install |
-| `kit/tools/mac_runner.sh` | CI on your self-hosted Mac first, GitHub-hosted fallback: a heartbeat on the Mac sets repo variable `MAC_RUNNER` (online/offline) that every workflow's `runs-on` reads; `register` adds a runner for a repo; `install-launchagent` |
+| `kit/tools/mac_runner.sh` | `register owner/repo label`: adds a self-hosted Mac runner for a repo (launchd service) |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
 | `kit/ios/check_layouts.sh` | simulator driver: phones x text sizes x shots, waits for the app's dump, screenshots, checks with layout_rules.py |
 | `kit/ios/build.sh`, `release_check.sh`, `release_gate.py` | unsigned Debug/Release builds with same-SHA stamps; release steps (same SHA, build number vs TestFlight, phone count) |
 | `kit/ios/xcodebuild.sh`, `simctl.sh` | lane-guarded wrappers |
 | `kit/ios/ship.sh` | build, install, open on the iPhone |
-| `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `ready-to-merge` label gate (`pick_mac_runner.sh` is unused since v0.4.0; workflows use `MAC_RUNNER`) |
+| `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `ready-to-merge` label gate (`pick_mac_runner.sh` is unused since v0.4.0) |
 | `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
 | `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), CLAUDE.md iOS section, new-testers text |
@@ -38,6 +38,6 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 
 Not harvested (Aestro-only): its test selection map and compile cache. A project plugs its own selector in with KIT_QA_SELECT.
 
-Mac-first CI: workflows run on your self-hosted Mac unless repo variable `MAC_RUNNER` is `offline`. Personal accounts have no shared runners, so each repo gets its own: `kit/tools/mac_runner.sh register owner/repo mac` once per repo, then `kit/tools/mac_runner.sh install-launchagent` once per Mac. A Mac that sleeps or crashes can't report; its jobs wait, or run `mac_runner.sh set owner/repo offline`.
+Mac-first CI: every workflow job runs on your self-hosted Mac. If the Mac is asleep, jobs wait for it (GitHub has no queue timeout or runner fallback). To run a PR on GitHub-hosted instead, add the `use-github` label (an agent can too, when the Mac is asleep or busy); for the Swift check, then remove and re-add `ready-to-merge`. Repo variable `MAC_RUNNER=offline` sends every job to GitHub-hosted. Personal accounts have no shared runners: `kit/tools/mac_runner.sh register owner/repo mac` once per repo.
 
 Per-repo settings: `kit.env` (tracked). Secrets: `.env.local`, `CLAUDE.local.md` (git-ignored). Never commit secrets here.
