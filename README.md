@@ -8,7 +8,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 - **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>` (add `--ios` for an iOS app). Adds `kit/`, plus `CLAUDE.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json` where missing.
 - **Upgrade:** in the project, `kit/tools/kit.sh status` then `kit/tools/kit.sh update [tag]`. Refuses when kit/ has unsent local edits.
 - **Contribute:** fix in the project's kit/, then `kit/tools/kit.sh contribute <branch>` pushes a dev-kit branch based on the pinned tag. Open a PR here; after merge, tag a release.
-- **Release:** merge to main, add a `## vX.Y.Z` entry at the top of CHANGELOG.md, tag `vX.Y.Z`. Semver: patch = fix, minor = new tool or option, major = a change a project must act on (renamed setting, moved file).
+- **Release:** in the PR, bump `kit/VERSION` and add a `## vX.Y.Z` entry at the top of CHANGELOG.md. On merge, the `release` workflow tags it and makes a GitHub release (needs Actions minutes; else tag by hand). Semver: patch = fix, minor = new tool or option, major = a change a project must act on (renamed setting, moved file).
 
 ## What's inside
 | Path | What |

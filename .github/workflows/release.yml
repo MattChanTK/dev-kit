@@ -1,0 +1,28 @@
+# Tag a release automatically: on every push to main, if kit/VERSION names a tag that doesn't exist yet,
+# create that tag and a GitHub release with its CHANGELOG section. Bump kit/VERSION in the PR to release.
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release if kit/VERSION is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(cat kit/VERSION)
+          case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "kit/VERSION '$tag' is not vX.Y.Z"; exit 1 ;; esac
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "$tag exists"; exit 0; fi
+          sed -n "/^## $tag/,/^## v/p" CHANGELOG.md | sed '1d;$d' > notes.md
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
+          gh release create "$tag" --title "$tag" --notes-file notes.md
