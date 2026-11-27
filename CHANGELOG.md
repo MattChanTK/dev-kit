@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1 (2026-11-27)
+- Core template: removed `docs/company/` (MINUTES.md, STRUCTURE.md) and the MINUTES line in CLAUDE.md. No longer needed.
+- Upgrade (optional): `git rm -r docs/company` and drop the MINUTES line from your CLAUDE.md.
+
 ## v0.3.0 (2026-11-27)
 - `kit/tools/qa.sh`: generic QA entry point (smoke, pr, batch, release NAME / NAME) driven by KIT_QA_* command lists in kit.env; every run takes a lane.sh slot (heavy 1, light 3) so sessions queue; logs to KIT_QA_LOG_DIR.
 - `kit/tools/qa_dashboard.py` + `dashboard_url.sh`: QA dashboard from Aestro, project-neutral (KIT_DASHBOARD_TITLE; simulators only when Xcode is present). Config in ~/.config/kit-qa-dashboard, LaunchAgent com.kit.qa-dashboard.
