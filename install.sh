@@ -11,6 +11,7 @@ tag=$(git -C "$src" describe --tags --exact-match 2>/dev/null || true)
 [ -n "$tag" ] || { echo "Check out a release tag first (git checkout vX.Y.Z)"; exit 1; }
 [ ! -e "$dst/kit" ] || { echo "$dst/kit exists; use kit/tools/kit.sh update"; exit 1; }
 cp -R "$src/kit" "$dst/kit"; find "$dst/kit" -name __pycache__ -prune -exec rm -rf {} +
+[ $ios -eq 1 ] || rm -rf "$dst/kit/ios"
 echo "$tag" > "$dst/kit/VERSION"
 added=()
 while IFS= read -r f; do

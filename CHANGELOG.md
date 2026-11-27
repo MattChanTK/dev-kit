@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.2 (2026-11-27)
+- iOS add-on is opt-in for kit/ too: `install.sh` copies `kit/ios/` only with `--ios`; `kit.sh update` refreshes `kit/ios/` only in projects that have it, and a project without it has no "local edits". `kit.sh contribute` from such a project keeps dev-kit's `kit/ios/`. New `test_kit.sh`.
+- Upgrade: non-iOS projects may `git rm -r kit/ios` after updating.
+
 ## v0.3.1 (2026-11-27)
 - Core template: removed `docs/company/` (MINUTES.md, STRUCTURE.md) and the MINUTES line in CLAUDE.md. No longer needed.
 - Upgrade (optional): `git rm -r docs/company` and drop the MINUTES line from your CLAUDE.md.
