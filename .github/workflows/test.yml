@@ -1,15 +1,15 @@
 # Runs on the self-hosted Mac (label "mac" = KIT_RUNNER_LABEL); jobs wait while it sleeps.
-# A PR with the `use-github` label, or repo variable MAC_RUNNER=offline, runs on ubuntu-latest.
+# A PR with the `ci-on-github` label, or repo variable MAC_RUNNER=offline, runs on ubuntu-latest.
 # No `git config --global`: on the Mac that would change the owner's git identity.
 name: tests
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]   # labeled: adding use-github re-runs
+    types: [opened, synchronize, reopened, labeled]   # labeled: adding ci-on-github re-runs
   push:
     branches: [main]
 jobs:
   tests:
-    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'use-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     env:
       GIT_AUTHOR_NAME: ci

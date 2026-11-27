@@ -9,7 +9,7 @@ permissions:
   contents: write
 jobs:
   tag:
-    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'use-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.MAC_RUNNER != 'offline' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github')) && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

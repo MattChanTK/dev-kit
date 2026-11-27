@@ -1,7 +1,7 @@
 #!/bin/bash
 # Add a self-hosted Mac runner for a repo (personal accounts have no shared runners, so one per repo).
 #   kit/tools/mac_runner.sh register owner/repo label   # runner in ~/actions-runners/<repo>, as a launchd service
-# Workflows run on the Mac by default. A PR with the `use-github` label, or repo variable
+# Workflows run on the Mac by default. A PR with the `ci-on-github` label, or repo variable
 # MAC_RUNNER=offline (all jobs), runs on GitHub-hosted instead. Never prints tokens.
 set -euo pipefail
 gh=${KIT_GH:-gh}
