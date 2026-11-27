@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1 (2026-11-27)
+- test_worktree.sh: unset KIT_MAIN_BRANCH so `check.sh` passes in projects whose kit.env sets a main branch other than `main` (e.g. `master`).
+- Upgrade: nothing to do.
+
 ## v0.1.1 (2026-11-27)
 - lane fix
 
