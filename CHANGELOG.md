@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 (2026-11-28)
+- **Upgrade, repos with a self-hosted runner: run `kit/tools/mac_runner.sh enable owner/repo` BEFORE copying the new `tests.yml` / `swift.yml`, or their CI moves to GitHub-hosted.**
+- CI runs on GitHub-hosted by default. `tests.yml` and `swift.yml` templates use a self-hosted runner only when the repo is private and its Actions variable `KIT_MAC_RUNNER` is set (value = runner label); `ci-on-github` still sends a PR to GitHub-hosted. Public repos always run on GitHub-hosted. Replaces the hard-coded `mac` label.
+- `kit/tools/mac_runner.sh`: private repos only. `register owner/repo [label]` refuses non-private repos and sets `KIT_MAC_RUNNER`; new `enable`, `remove` (unregister + clear variable), `audit` (flags runners on repos that are not private) and `check-here`. Tests: `kit/tools/test_mac_runner.sh` (fake gh, no network).
+- `kit/tools/push.sh` refuses to push when this checkout's repo has a runner on the machine and is not private.
+- dev-kit's own `tests` and `release` run on GitHub-hosted ubuntu only; `release` loses its `run_on_github` input.
+- Removed unused `kit/ios/pick_mac_runner.sh` and the `KIT_RUNNER_LABEL` setting.
+- README: "Self-hosted runner (optional, private repos only)".
 - `templates/core/CLAUDE.md` merge gate: the owner saying "merge" on a PR means wait for green required checks, then merge without a second ask. Upgrade: copy the line into your CLAUDE.md.
 
 ## v0.4.2 (2026-11-27)

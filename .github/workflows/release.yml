@@ -1,22 +1,16 @@
 # Tag a release automatically: on every push to main, if kit/VERSION names a tag that doesn't exist yet,
 # create that tag and a GitHub release with its CHANGELOG section. Bump kit/VERSION in the PR to release.
-# Runs on the self-hosted Mac (label mac); waits while it sleeps. If the Mac is away, run it by hand
-# (Actions > release > Run workflow) with run_on_github ticked: same steps on ubuntu-latest.
+# GitHub-hosted. Can also be run by hand (Actions > release > Run workflow).
 name: release
 on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      run_on_github:
-        description: Run on GitHub-hosted ubuntu instead of the Mac
-        type: boolean
-        default: false
 permissions:
   contents: write
 jobs:
   tag:
-    runs-on: ${{ !inputs.run_on_github && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
