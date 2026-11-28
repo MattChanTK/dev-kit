@@ -42,9 +42,19 @@ A project plugs its own selector in with KIT_QA_SELECT.
 
 All CI runs on GitHub-hosted runners by default. Nothing in dev-kit names a runner or a repo that uses one.
 
-To run a private repo's CI on your own Mac:
-- `kit/tools/mac_runner.sh register owner/repo [label]` once (label defaults to `mac`). It refuses any repo that is not private, installs the runner as a launchd service, and sets the repo's Actions variable `KIT_MAC_RUNNER` to the label. The setting lives in that repo's GitHub settings, not in any file.
-- Repo already has a runner on this machine: `kit/tools/mac_runner.sh enable owner/repo [label]` sets the variable only.
+The kit workflow templates use your runner only when the repo is private and its Actions variable `KIT_MAC_RUNNER` is set (value = runner label). The variable lives in the repo's GitHub settings, not in any file.
+
+Set up (on the Mac, in the repo's checkout):
+1. `kit/tools/kit.sh update <latest tag>`.
+2. Runner:
+   - No runner yet: `kit/tools/mac_runner.sh register owner/repo [label]` (label defaults to `mac`). Refuses a repo that is not private; installs the runner as a launchd service in `~/actions-runners/<repo>`; sets `KIT_MAC_RUNNER`.
+   - Runner already in `~/actions-runners/<repo>`: `kit/tools/mac_runner.sh enable owner/repo [label]` (sets the variable only).
+   - Runner somewhere else (set up by hand): `gh variable set KIT_MAC_RUNNER --repo owner/repo --body <label>`. Its label is in the repo's Settings > Actions > Runners. `audit` won't see it; to fix, remove it on GitHub and `register` again.
+3. Set the variable before step 4 merges, or CI goes to GitHub-hosted.
+4. Copy `templates/core/.github/workflows/tests.yml` (and `templates/ios/.github/workflows/swift.yml` for iOS) into `.github/workflows/`, keeping your env values. `kit/tools/check.sh`, commit, PR. That PR's CI should run on the Mac.
+
+Turn off: `kit/tools/mac_runner.sh remove owner/repo`, or delete the variable in Settings > Secrets and variables > Actions (runner stays, CI goes to GitHub-hosted).
+
 - The kit workflow templates use the runner only when the repo is private and `KIT_MAC_RUNNER` is set. If the machine is asleep, jobs wait for it. A PR with the `ci-on-github` label runs on GitHub-hosted instead.
 
 Never put a self-hosted runner on a public repo: a pull request from a fork can change the workflow and run any code on that machine. The template check only picks where jobs go; it does not protect the machine. So:

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
+
 ## v0.5.0 (2026-11-28)
 - **Upgrade, repos with a self-hosted runner: run `kit/tools/mac_runner.sh enable owner/repo` BEFORE copying the new `tests.yml` / `swift.yml`, or their CI moves to GitHub-hosted.**
 - CI runs on GitHub-hosted by default. `tests.yml` and `swift.yml` templates use a self-hosted runner only when the repo is private and its Actions variable `KIT_MAC_RUNNER` is set (value = runner label); `ci-on-github` still sends a PR to GitHub-hosted. Public repos always run on GitHub-hosted. Replaces the hard-coded `mac` label.
