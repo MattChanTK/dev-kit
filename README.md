@@ -1,6 +1,6 @@
 # dev-kit
 
-Shared tooling, rules and doc layout for Matthew's repos (harvested from Aestro, 2026-11-27).
+Shared tooling, rules and doc layout for small repos worked on with coding agents.
 
 ## How projects use it
 Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen only when that project runs `kit/tools/kit.sh update`, so a new release never disturbs a project by surprise.
@@ -36,7 +36,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `templates/core/` | `tests.yml` workflow, CLAUDE.md rules (caveman talk, short sessions, worktrees, merge gate), docs skeleton, kit.env.example |
 | `templates/claude-user-settings.example.json` | `~/.claude/settings.json` autoMode soft_deny + environment pattern |
 
-Not harvested (Aestro-only): its test selection map and compile cache. A project plugs its own selector in with KIT_QA_SELECT.
+A project plugs its own selector in with KIT_QA_SELECT.
 
 ## Self-hosted runner (optional, private repos only)
 
