@@ -3,10 +3,11 @@
 # Mac pass (OPS-007). A later push does not start the Mac job; re-add the label (or run
 # kit/ios/mac_pass.sh) so the new tree is checked. After a GitHub pass, the job writes the
 # same git note, so a same-tree retry is skipped.
-# Every job runs on your self-hosted Mac (labels self-hosted, macOS, mac); jobs wait while it
-# sleeps. A PR with the `ci-on-github` label (adding it restarts the check)
-# runs on GitHub-hosted: ubuntu-latest for the gate and
-# verdict, the xcode-27 image (iOS 27.2 SDK) for the Mac checks. No signing, no upload.
+# Runs on GitHub-hosted by default: ubuntu-latest for the gate and verdict, the xcode-27 image
+# (iOS 27.2 SDK) for the Mac checks. Private repo with the Actions variable KIT_MAC_RUNNER (set by
+# kit/tools/mac_runner.sh register): every job runs on your self-hosted Mac; jobs wait while it sleeps.
+# A PR with the `ci-on-github` label (adding it restarts the check) runs on GitHub-hosted.
+# Public repos always run on GitHub-hosted. No signing, no upload.
 #
 # A few-second gate decides (kit/ios/swift_gate.sh):
 #   - no app files changed (kit/ios/swift_gate.sh app-changed: app, tests, project, plist,
@@ -19,7 +20,7 @@
 # reports on every PR. Run by hand (workflow_dispatch) it honors a Mac pass for tests and Debug,
 # and can also run an unsigned Release build and the layout check in the same Mac job.
 # Timeouts: 10 minutes on a PR (tests and Debug), 15 when a dispatch may include layouts.
-# dev-kit template: set the env values below; "mac" in each runs-on = your runner label (KIT_RUNNER_LABEL); keep in step with kit.env.
+# dev-kit template: set the env values below.
 name: Swift
 env:
   KIT_XCODE_PROJECT: MyApp.xcodeproj      # change
@@ -77,7 +78,7 @@ permissions:
 jobs:
   gate:
     name: mac pass gate
-    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && vars.KIT_MAC_RUNNER != '' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON(format('["self-hosted","macOS","{0}"]', vars.KIT_MAC_RUNNER)) || 'ubuntu-latest' }}
     timeout-minutes: 3
     outputs:
       decision: ${{ steps.check.outputs.decision }}
@@ -123,7 +124,7 @@ jobs:
     name: mac checks
     needs: gate
     if: needs.gate.outputs.decision == 'run'
-    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'xcode-27' }}
+    runs-on: ${{ github.event.repository.private && vars.KIT_MAC_RUNNER != '' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON(format('["self-hosted","macOS","{0}"]', vars.KIT_MAC_RUNNER)) || 'xcode-27' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 15 || 10 }}
     steps:
       - uses: actions/checkout@v4
@@ -240,7 +241,7 @@ jobs:
     name: swift ready
     needs: [gate, swift]
     if: always() && needs.gate.result == 'success'
-    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.repository.private && vars.KIT_MAC_RUNNER != '' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON(format('["self-hosted","macOS","{0}"]', vars.KIT_MAC_RUNNER)) || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v4

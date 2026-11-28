@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 (2026-11-28)
+- **Upgrade, repos with a self-hosted runner: run `kit/tools/mac_runner.sh enable owner/repo` BEFORE copying the new `tests.yml` / `swift.yml`, or their CI moves to GitHub-hosted.**
+- CI runs on GitHub-hosted by default. `tests.yml` and `swift.yml` templates use a self-hosted runner only when the repo is private and its Actions variable `KIT_MAC_RUNNER` is set (value = runner label); `ci-on-github` still sends a PR to GitHub-hosted. Public repos always run on GitHub-hosted. Replaces the hard-coded `mac` label.
+- `kit/tools/mac_runner.sh`: private repos only. `register owner/repo [label]` refuses non-private repos and sets `KIT_MAC_RUNNER`; new `enable`, `remove` (unregister + clear variable), `audit` (flags runners on repos that are not private) and `check-here`. Tests: `kit/tools/test_mac_runner.sh` (fake gh, no network).
+- `kit/tools/push.sh` refuses to push when this checkout's repo has a runner on the machine and is not private.
+- dev-kit's own `tests` and `release` run on GitHub-hosted ubuntu only; `release` loses its `run_on_github` input.
+- Removed unused `kit/ios/pick_mac_runner.sh` and the `KIT_RUNNER_LABEL` setting.
+- README: "Self-hosted runner (optional, private repos only)".
+- Project-neutral wording: README, CHANGELOG and test data no longer name other projects or people.
 - `templates/core/CLAUDE.md` merge gate: the owner saying "merge" on a PR means wait for green required checks, then merge without a second ask. Upgrade: copy the line into your CLAUDE.md.
 
 ## v0.4.2 (2026-11-27)
@@ -27,7 +35,7 @@
 - Upgrade: optional (test-only).
 
 ## v0.3.3 (2026-11-27)
-- `kit/ios/test_swift_gate.sh` runs in a throwaway repo, so a real Mac pass note on the caller's HEAD no longer turns "run" into "skip" (it failed in Aestro).
+- `kit/ios/test_swift_gate.sh` runs in a throwaway repo, so a real Mac pass note on the caller's HEAD no longer turns "run" into "skip" (it failed in an iOS project).
 - `kit/ios/swift_gate.sh`: the wait message names `KIT_MAC_PASS_CMD` (default `kit/ios/mac_pass.sh`), for projects that keep their own mac_pass.
 - `kit/tools/qa_dashboard.py --install-launchagent` puts `KIT_DASHBOARD_TITLE` in the agent's environment; the agent never loaded kit.env, so the page said "QA".
 - Upgrade: optional. Set `KIT_MAC_PASS_CMD` if your mac pass isn't `kit/ios/mac_pass.sh`; reinstall the dashboard LaunchAgent to get the title.
@@ -42,7 +50,7 @@
 
 ## v0.3.0 (2026-11-27)
 - `kit/tools/qa.sh`: generic QA entry point (smoke, pr, batch, release NAME / NAME) driven by KIT_QA_* command lists in kit.env; every run takes a lane.sh slot (heavy 1, light 3) so sessions queue; logs to KIT_QA_LOG_DIR.
-- `kit/tools/qa_dashboard.py` + `dashboard_url.sh`: QA dashboard from Aestro, project-neutral (KIT_DASHBOARD_TITLE; simulators only when Xcode is present). Config in ~/.config/kit-qa-dashboard, LaunchAgent com.kit.qa-dashboard.
+- `kit/tools/qa_dashboard.py` + `dashboard_url.sh`: QA dashboard, project-neutral (KIT_DASHBOARD_TITLE; simulators only when Xcode is present). Config in ~/.config/kit-qa-dashboard, LaunchAgent com.kit.qa-dashboard.
 - `kit/tools/layout_rules.py`: rules-file layout checker. iOS: `kit/ios/check_layouts.sh` simulator driver, `templates/ios/LayoutDump.swift`, `build.sh`, `release_check.sh`, `release_gate.py`.
 - Lanes now live in $TMPDIR/kit-lanes, shared by every kit project on the machine.
 - Removed stray test lines from v0.1.0 (lane.sh comment, bogus v0.1.1 changelog entry).
@@ -60,5 +68,5 @@
 - Upgrade: nothing to do for core-only repos.
 
 ## v0.1.0 (2026-11-27)
-- First release, harvested from Aestro: commit/push with secret scan, scrub_report, worktree, lane, roll_changelog, check, kit.sh (status/update/contribute), install.sh, core templates, Claude user-settings example.
-- AESTRO_* settings renamed KIT_*; per-repo values in kit.env.
+- First release: commit/push with secret scan, scrub_report, worktree, lane, roll_changelog, check, kit.sh (status/update/contribute), install.sh, core templates, Claude user-settings example.
+- Per-repo values in kit.env (KIT_* settings).

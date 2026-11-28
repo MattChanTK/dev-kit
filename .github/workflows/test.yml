@@ -1,15 +1,12 @@
-# Runs on the self-hosted Mac (label "mac" = KIT_RUNNER_LABEL); jobs wait while it sleeps.
-# A PR with the `ci-on-github` label runs on ubuntu-latest.
-# No `git config --global`: on the Mac that would change the owner's git identity.
+# dev-kit's own fast checks on every PR and push to main. GitHub-hosted only.
 name: tests
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]   # labeled: adding ci-on-github re-runs
   push:
     branches: [main]
 jobs:
   tests:
-    runs-on: ${{ !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON('["self-hosted","macOS","mac"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       GIT_AUTHOR_NAME: ci
