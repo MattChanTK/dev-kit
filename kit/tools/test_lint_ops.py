@@ -8,6 +8,11 @@ import textwrap
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lint_ops as lo
 
+# Fixtures assume lint defaults. A project's kit.env may export KIT_LINT_*.
+for _k in list(os.environ):
+    if _k.startswith("KIT_LINT_"):
+        del os.environ[_k]
+
 count = 0
 failures = 0
 
