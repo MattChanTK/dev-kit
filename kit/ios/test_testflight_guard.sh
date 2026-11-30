@@ -23,9 +23,9 @@ cd "$root"
 
 "$tf" --help >/dev/null && ok || fail "help should exit 0"
 
-# No tty, no flag: refuse without taking a long-running lock.
+# No tty, no flag: refuse without taking a long-running lock. Stdin is /dev/null, so an open pipe from the caller (an agent shell) cannot make read wait forever.
 set +e
-out=$("$tf" 2>&1)
+out=$("$tf" 2>&1 </dev/null)
 st=$?
 set -e
 if [ "$st" -eq 2 ] && printf '%s\n' "$out" | grep -q -- "--i-confirm-upload"; then
