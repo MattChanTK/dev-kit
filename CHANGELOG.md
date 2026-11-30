@@ -4,6 +4,9 @@
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
 
+## v0.6.1 (2026-11-29)
+- `kit/tools/test_lint_ops.py`: clear `KIT_LINT_*` at the start so a project's `kit.env` cannot change the fixture results.
+
 ## v0.6.0 (2026-11-29)
 - `kit/tools/protect_main.sh`: apply a branch ruleset that blocks deletion and force-push, requires the checks in `KIT_REQUIRED_CHECKS` (default `tests` and `swift ready`), blocks direct pushes, and sets no bypass. Dry-run by default; `--apply` writes. Never weakens an existing kit ruleset (unions checks, keeps stricter review rules). Does not edit a ruleset with a different name. On HTTP 403 it says this plan does not enforce rulesets. Tests: `kit/tools/test_protect_main.sh` (fake gh, no network).
 - `kit/ios/testflight_beta.py --wait-for-review-slot`: opt-in poll when App Store Connect returns 422 `ANOTHER_BUILD_IN_REVIEW`, then submit. Never withdraws or cancels the other build. Default behaviour is unchanged. `--poll-interval` and `--timeout` are in seconds.
