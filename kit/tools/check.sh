@@ -17,28 +17,31 @@ run() {
     local label="$1"; shift
     bash -c "$*" 2>&1 | sed "s/^/$label/" || failed+=("${label%%:*}: $*")
 }
-run "Kit:    " "${clean_env[@]}" python3 -I $KIT_DIR/tools/test_kit_env.py
-run "Kit:    " "${clean_env[@]}" python3 -I $KIT_DIR/tools/test_scan_secrets.py
-run "Kit:    " "${clean_env[@]}" python3 -I $KIT_DIR/tools/test_scrub_report.py
-run "Kit:    " "${clean_env[@]}" python3 -I $KIT_DIR/tools/test_roll_changelog.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_kit_env.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_scan_secrets.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_scrub_report.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_roll_changelog.py
 [ -f docs/CHANGELOG.md ] && run "Kit:    " python3 $KIT_DIR/tools/roll_changelog.py --check
-run "Kit:    " "${clean_env[@]}" $KIT_DIR/tools/test_worktree.sh
-run "Kit:    " "${clean_env[@]}" $KIT_DIR/tools/test_lane.sh
-run "Kit:    " "${clean_env[@]}" $KIT_DIR/tools/test_qa.sh
-run "Kit:    " "${clean_env[@]}" $KIT_DIR/tools/test_kit.sh
-run "Kit:    " "${clean_env[@]}" $KIT_DIR/tools/test_mac_runner.sh
-run "Kit:    " "${clean_env[@]}" python3 -I $KIT_DIR/tools/test_qa_dashboard.py
-run "Kit:    " "${clean_env[@]}" python3 -I $KIT_DIR/tools/test_layout_rules.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/tools/test_worktree.sh
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/tools/test_lane.sh
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/tools/test_qa.sh
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/tools/test_kit.sh
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/tools/test_mac_runner.sh
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/tools/test_protect_main.sh
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_lint_ops.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_qa_dashboard.py
+run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I $KIT_DIR/tools/test_layout_rules.py
 if [ -d "$KIT_DIR/ios" ]; then
-    for t in "$KIT_DIR"/ios/test_*.py; do run "Kit:    " "${clean_env[@]}" python3 -I "$t"; done
-    run "Kit:    " "${clean_env[@]}" $KIT_DIR/ios/test_swift_gate.sh
-    run "Kit:    " "${clean_env[@]}" $KIT_DIR/ios/test_check_layouts.sh
+    for t in "$KIT_DIR"/ios/test_*.py; do run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" python3 -I "$t"; done
+    run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/ios/test_swift_gate.sh
+    run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/ios/test_check_layouts.sh
+    run "Kit:    " "${clean_env[@]+"${clean_env[@]}"}" $KIT_DIR/ios/test_testflight_guard.sh
 fi
 while IFS= read -r cmd; do
     [ -n "${cmd// }" ] && run "Repo:   " "$cmd"
 done <<< "${KIT_CHECKS:-}"
 if [ ${#failed[@]} -gt 0 ]; then
-    printf 'CHECK FAILED: %s\n' "${failed[@]}"
+    printf 'CHECK FAILED: %s\n' "${failed[@]+"${failed[@]}"}"
     exit 1
 fi
 echo "CHECK PASS"

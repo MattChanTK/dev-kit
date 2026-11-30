@@ -24,13 +24,15 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME`; commands from kit.env; queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
 | `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (and who started each: GitHub job, Claude session or terminal), log tails, load and swap, open PRs (one list over `KIT_DASHBOARD_REPOS`), booted simulators when Xcode is there; LaunchAgent install |
 | `kit/tools/mac_runner.sh` | self-hosted Mac runner for a private repo: `register`, `enable`, `remove`, `audit`, `check-here` (see below) |
+| `kit/tools/protect_main.sh` | apply a branch ruleset: block deletion and force-push, require the checks in `KIT_REQUIRED_CHECKS` (default `tests` and `swift ready`), block direct pushes, no bypass. Dry-run default; `--apply` writes. Never weakens an existing kit ruleset. On HTTP 403, says this plan does not enforce rulesets. |
+| `kit/tools/lint_ops.py` | unguarded `xcodebuild` / `simctl` / `check_layouts.sh`, bash 3.2 empty-array expansions, changelog date headings (optional colon). Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER`. |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
 | `kit/ios/check_layouts.sh` | simulator driver: phones x text sizes x shots, waits for the app's dump, screenshots, checks with layout_rules.py |
 | `kit/ios/build.sh`, `release_check.sh`, `release_gate.py` | unsigned Debug/Release builds with same-SHA stamps; release steps (same SHA, build number vs TestFlight, phone count) |
 | `kit/ios/xcodebuild.sh`, `simctl.sh` | lane-guarded wrappers |
 | `kit/ios/ship.sh` | build, install, open on the iPhone |
 | `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `run-swift-checks` label gate |
-| `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta |
+| `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta (`--wait-for-review-slot` polls when another build is already in review; never withdraws it) |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
 | `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), CLAUDE.md iOS section, new-testers text |
 | `templates/core/` | `tests.yml` workflow, CLAUDE.md rules (caveman talk, short sessions, worktrees, merge gate), docs skeleton, kit.env.example |

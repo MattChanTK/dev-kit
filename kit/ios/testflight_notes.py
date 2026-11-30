@@ -45,16 +45,23 @@ def localization_request(build_id, text, existing_id=None):
         "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}
 
 
-def send(method, path, body, auth):
+def exchange(method, path, body, auth):
+    """POST or PATCH App Store Connect. Returns (status, body text). Does not exit."""
     request = urllib.request.Request(asc.API + path, data=json.dumps(body).encode(), method=method,
                                      headers={"Authorization": f"Bearer {auth}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             data = response.read()
-            return json.loads(data) if data else {}   # adding to a group answers 204, no body
+            return response.status, (data.decode() if data else "")
     except urllib.error.HTTPError as error:
-        sys.exit(f"App Store Connect said HTTP {error.code}: {error.read().decode(errors='replace')[:400]}")
+        return error.code, error.read().decode(errors="replace")
 
+
+def send(method, path, body, auth):
+    code, text = exchange(method, path, body, auth)
+    if int(code) >= 400:
+        sys.exit(f"App Store Connect said HTTP {code}: {text[:400]}")
+    return json.loads(text) if text else {}   # adding to a group answers 204, no body
 
 def main(argv):
     if len(argv) not in (1, 2):
