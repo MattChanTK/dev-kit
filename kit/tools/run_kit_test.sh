@@ -24,4 +24,4 @@ env_args=(
 [ -n "${LOGNAME:-}" ] && env_args+=("LOGNAME=$LOGNAME")
 [ -n "${LC_ALL:-}" ] && env_args+=("LC_ALL=$LC_ALL")
 
-exec env -i "${env_args[@]}" "$@"
+exec env -i "${env_args[@]+"${env_args[@]}"}" "$@"
