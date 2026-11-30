@@ -14,7 +14,59 @@
 # then write {"token", "frames":[{id,x,y,width,height}]} to Documents/<KIT_LAYOUT_DUMP>. See templates/ios/LayoutDump.swift.
 # A missing dump or a timeout is a real failure, not a flake: bring it to the owner instead of rerunning. Ask first.
 set -uo pipefail
+# Use the caller's tree when this script is invoked from another worktree
+# (lib.sh cds to the script's git toplevel).
+_layout_caller=$PWD
 source "$(dirname "$0")/../tools/lib.sh"
+if [ "$_layout_caller" != "$PWD" ] && [ -f "$_layout_caller/kit.env" ]; then
+    cd "$_layout_caller"
+    if [ -z "${KIT_NO_ENV:-}" ] && [ -f kit.env ]; then
+        set -a
+        # shellcheck disable=SC1091
+        source kit.env
+        set +a
+    fi
+fi
+unset _layout_caller
+
+# wait_for_dump dump token seconds: 0 if the dump shows this token, else 1.
+wait_for_dump() {
+    local dump=$1 token=$2 seconds=$3
+    python3 -c '
+import json, sys, time
+dump, token, seconds = sys.argv[1], sys.argv[2], float(sys.argv[3])
+deadline = time.time() + seconds
+while time.time() < deadline:
+    try:
+        if json.load(open(dump)).get("token") == token:
+            sys.exit(0)
+    except (OSError, ValueError):
+        pass
+    time.sleep(0.2)
+sys.exit(1)
+' "$dump" "$token" "$seconds"
+}
+
+# kill_tree pid: the process and everything under it (simctl, python polls).
+kill_tree() {
+    local child
+    for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+    kill -KILL "$1" 2>/dev/null || true
+}
+
+# watch_phone pid log name: after phone_timeout seconds, kill that phone's run and mark it timed out.
+watch_phone() {
+    local pid=$1 log=$2 name=$3 waited=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$phone_timeout" ]; then
+            kill_tree "$pid"
+            echo "FAIL $name: timed out after ${phone_timeout}s" >> "$log"
+            return 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+}
 
 shots_file=${KIT_LAYOUT_SHOTS:-layout_shots.txt}
 rules=${KIT_LAYOUT_RULES:-layout_rules.json}
@@ -45,7 +97,7 @@ if [ -n "$set_name" ]; then
     var="KIT_LAYOUT_PHONES_$(printf '%s' "$set_name" | tr '[:lower:]-' '[:upper:]_')"
     [ -n "${!var:-}" ] || { echo "check_layouts.sh: no $var in kit.env"; exit 2; }
     IFS=';' read -r -a from_set <<< "${!var}"
-    for p in "${from_set[@]}"; do p=$(echo "$p" | sed 's/^ *//; s/ *$//'); [ -n "$p" ] && phones+=("$p"); done
+    for p in "${from_set[@]+"${from_set[@]}"}"; do p=$(echo "$p" | sed 's/^ *//; s/ *$//'); [ -n "$p" ] && phones+=("$p"); done
 fi
 [ ${#phones[@]} -gt 0 ] || { echo "check_layouts.sh: name phones or --set <name>"; exit 2; }
 [ $count = 1 ] && { echo "${#phones[@]}"; exit 0; }
@@ -71,13 +123,13 @@ shot_list() {
 shots=$(shot_list)
 [ -n "$shots" ] || { echo "check_layouts.sh: no shots match"; exit 2; }
 if [ $plan = 1 ]; then
-    for p in "${phones[@]}"; do echo "$shots" | sed "s/^/$p|/"; done
+    for p in "${phones[@]+"${phones[@]}"}"; do echo "$shots" | sed "s/^/$p|/"; done
     echo "PLAN ${#phones[@]} phones x $(echo "$shots" | wc -l | tr -d ' ') shots, $jobs at a time" >&2
     exit 0
 fi
 [ "$(uname -s)" = Darwin ] || { echo "check_layouts.sh needs a Mac with Xcode"; exit 1; }
 refuse_protected_checkout || exit 1
-need_lane heavy "$KIT_DIR/ios/check_layouts.sh" ${set_name:+--set "$set_name"} "${phones[@]}" \
+need_lane heavy "$KIT_DIR/ios/check_layouts.sh" ${set_name:+--set "$set_name"} "${phones[@]+"${phones[@]}"}" \
     ${only_size:+--text-size "$only_size"} ${only_state:+--state "$only_state"} ${only_orient:+--orientation "$only_orient"} --jobs "$jobs"
 sim() { "$KIT_DIR/ios/simctl.sh" "$@"; }
 
@@ -115,11 +167,7 @@ run_phone() {
         # shellcheck disable=SC2086
         sim launch --terminate-running-process "$udid" "$bundle" -kitLayoutToken "$token" -kitLayoutState "$state" \
             -kitLayoutOrientation "$o" $args >/dev/null 2>&1
-        waited=0
-        until python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("token")==sys.argv[2] else 1)' "$dump" "$token" 2>/dev/null; do
-            sleep 1; waited=$((waited + 1))
-            [ $waited -lt "$shot_timeout" ] || break
-        done
+        wait_for_dump "$dump" "$token" "$shot_timeout" || true
         dir="$out/$name/$size"; mkdir -p "$dir"; png="$dir/$state-$o.png"
         sim io "$udid" screenshot "$png" >/dev/null 2>&1
         cp "$dump" "$dir/$state-$o.json" 2>/dev/null
@@ -133,12 +181,12 @@ run_phone() {
 mkdir -p "$out" build/layout-logs
 pids=() names=() watchers=()
 running() { local n=0 q; for q in "${pids[@]+"${pids[@]}"}"; do kill -0 "$q" 2>/dev/null && n=$((n + 1)); done; echo $n; }
-for p in "${phones[@]}"; do
+for p in "${phones[@]+"${phones[@]}"}"; do
     while [ "$(running)" -ge "$jobs" ]; do sleep 1; done
     log="build/layout-logs/$(echo "$p" | tr ' /()' '____').log"
     ( run_phone "$p" > "$log" 2>&1 ) &
     pid=$!
-    ( sleep "$phone_timeout"; kill "$pid" 2>/dev/null && echo "FAIL $p: timed out after ${phone_timeout}s" >> "$log" ) &
+    watch_phone "$pid" "$log" "$p" &
     watchers+=($!); pids+=("$pid"); names+=("$p")
 done
 st=0
@@ -146,7 +194,7 @@ for i in "${!pids[@]}"; do
     wait "${pids[$i]}" || st=1
     grep -E '^(FAIL|WARN) ' "build/layout-logs/$(echo "${names[$i]}" | tr ' /()' '____').log" || true
 done
-kill "${watchers[@]}" 2>/dev/null
+kill "${watchers[@]+"${watchers[@]}"}" 2>/dev/null
 passed=$(cat build/layout-logs/*.log 2>/dev/null | grep -c '^PASS ')
 failed=$(cat build/layout-logs/*.log 2>/dev/null | grep -c '^FAIL ')
 echo "LAYOUT ${passed} passed, ${failed} failed; screens in $out"

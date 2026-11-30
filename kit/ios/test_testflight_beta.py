@@ -1,4 +1,4 @@
-"""Tests for kit/ios/testflight_beta.py with made-up answers (no network, no real key). Run by kit/ios/test.sh;
+"""Tests for kit/ios/testflight_beta.py with made-up answers (no network, no real key). Run by kit/tools/check.sh;
 prints failures and one summary line."""
 import importlib.util
 import os
@@ -33,6 +33,71 @@ test("adding a build to a group", lambda: beta.add_to_group_request("g1", "b9") 
      ("POST", "/v1/betaGroups/g1/relationships/builds", {"data": [{"type": "builds", "id": "b9"}]}))
 test("submitting a build for beta review", lambda: beta.review_request("b9") == ("POST", "/v1/betaAppReviewSubmissions",
      {"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": "b9"}}}}}))
+
+blocked = ' {"errors":[{"code":"ANOTHER_BUILD_IN_REVIEW","status":"422"}]} '
+test("422 ANOTHER_BUILD_IN_REVIEW is recognized",
+     lambda: beta.another_build_in_review(422, blocked) is True)
+test("other 422 is not a review-slot wait",
+     lambda: beta.another_build_in_review(422, '{"errors":[{"code":"STATE_ERROR"}]}') is False)
+test("200 is not a review-slot wait", lambda: beta.another_build_in_review(200, "") is False)
+
+test("parse_args default does not wait",
+     lambda: beta.parse_args(["12"]) == (False, beta.REVIEW_POLL_SECONDS, beta.REVIEW_WAIT_SECONDS, "12"))
+test("parse_args wait flag and timings",
+     lambda: beta.parse_args(["--wait-for-review-slot", "--poll-interval", "5", "--timeout", "30", "8"]) == (True, 5, 30, "8"))
+
+
+class Posts:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def __call__(self):
+        self.calls += 1
+        return self.replies.pop(0)
+
+
+def test_wait_then_submit():
+    posts = Posts([(422, blocked), (201, "{}")])
+    slept = []
+    clock = iter([0, 0, 1, 1]).__next__
+    code, _ = beta.submit_review(posts, True, 5, 60, sleeper=slept.append, clock=clock)
+    return code == 201 and posts.calls == 2 and slept == [5]
+
+
+def test_no_wait_exits():
+    posts = Posts([(422, blocked)])
+    try:
+        beta.submit_review(posts, False, 5, 60, sleeper=lambda _n: None, clock=lambda: 0)
+    except SystemExit as error:
+        return posts.calls == 1 and "ANOTHER_BUILD_IN_REVIEW" in str(error)
+    return False
+
+
+def test_timeout_does_not_withdraw():
+    posts = Posts([(422, blocked), (422, blocked)])
+    times = [0, 11]  # deadline is 0+10; the next clock read is past it
+
+    def clock():
+        return times.pop(0) if times else 11
+
+    try:
+        beta.submit_review(posts, True, 5, 10, sleeper=lambda _n: None, clock=clock)
+    except SystemExit as error:
+        text = str(error)
+        return posts.calls == 1 and "timed out" in text and "withdrawn" in text and "cancel" not in text.lower()
+    return False
+
+
+def test_review_path_is_post_only():
+    method, path, _body = beta.review_request("b9")
+    return method == "POST" and "betaAppReviewSubmissions" in path and "DELETE" not in method
+
+
+test("wait flag retries then submits", test_wait_then_submit)
+test("without the flag, 422 fails at once", test_no_wait_exits)
+test("timeout does not withdraw the other build", test_timeout_does_not_withdraw)
+test("review request never deletes or cancels", test_review_path_is_post_only)
 
 print(f"FAILED {failures} of {count} tool checks" if failures else f"PASS {count} tool checks")
 raise SystemExit(1 if failures else 0)

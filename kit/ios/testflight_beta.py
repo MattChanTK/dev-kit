@@ -3,10 +3,15 @@
 
     python3 kit/ios/testflight_beta.py                  # the latest upload on App Store Connect
     python3 kit/ios/testflight_beta.py <build number>   # another build
+    python3 kit/ios/testflight_beta.py --wait-for-review-slot [--poll-interval N] [--timeout N] [build number]
 
 Waits for Apple to finish processing the build (up to 30 minutes), adds it to every external beta group, and submits
 it for Apple's beta review (a new version needs one; Apple then releases it to the groups by itself). Internal testers
 get builds without this. Uses the same key as kit/ios/pull_testflight_feedback.py. It's what testers get: ask the user first.
+
+--wait-for-review-slot is opt-in. If App Store Connect returns 422 ANOTHER_BUILD_IN_REVIEW, it polls until that
+slot is free, then submits this build. It never withdraws or cancels the other build. Default is to fail at once,
+same as before. --poll-interval and --timeout are seconds (defaults: 60 and 7200) and only apply with the flag.
 """
 import os
 import sys
@@ -19,6 +24,8 @@ import pull_testflight_feedback as asc  # noqa: E402
 import testflight_notes as notes  # noqa: E402
 
 WAIT_SECONDS, POLL_SECONDS = 1800, 30
+REVIEW_POLL_SECONDS, REVIEW_WAIT_SECONDS = 60, 7200
+ANOTHER_BUILD = "ANOTHER_BUILD_IN_REVIEW"
 
 
 def external_groups(answer):
@@ -36,10 +43,66 @@ def review_request(build_id):
         "type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}
 
 
+def another_build_in_review(code, body):
+    """True when App Store Connect refuses because a different build is already in beta review."""
+    return int(code) == 422 and ANOTHER_BUILD in (body or "").upper()
+
+
+def submit_review(post, wait, interval, timeout, sleeper=time.sleep, clock=time.time):
+    """Call post() until the review is accepted. post returns (status, body). Never withdraws a build."""
+    deadline = clock() + timeout
+    while True:
+        code, body = post()
+        if 200 <= int(code) < 300:
+            return code, body
+        if wait and another_build_in_review(code, body):
+            if clock() >= deadline:
+                sys.exit("Another build is still in review; timed out. Nothing was withdrawn.")
+            print("Another build is in review; waiting for a slot (not withdrawing it).")
+            sleeper(interval)
+            continue
+        sys.exit(f"App Store Connect said HTTP {code}: {(body or '')[:400]}")
+
+
+def parse_args(argv):
+    wait = False
+    interval = REVIEW_POLL_SECONDS
+    timeout = REVIEW_WAIT_SECONDS
+    number = None
+    args = list(argv)
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-h", "--help"):
+            sys.exit(__doc__)
+        elif a == "--wait-for-review-slot":
+            wait = True
+        elif a == "--poll-interval":
+            i += 1
+            if i >= len(args):
+                sys.exit("testflight_beta.py: --poll-interval needs a value in seconds")
+            interval = int(args[i])
+        elif a == "--timeout":
+            i += 1
+            if i >= len(args):
+                sys.exit("testflight_beta.py: --timeout needs a value in seconds")
+            timeout = int(args[i])
+        elif a.startswith("-"):
+            sys.exit(__doc__)
+        elif number is None:
+            number = a
+        else:
+            sys.exit(__doc__)
+        i += 1
+    if interval <= 0 or timeout <= 0:
+        sys.exit("testflight_beta.py: --poll-interval and --timeout must be positive")
+    return wait, interval, timeout, number
+
+
 def main(argv):
-    if len(argv) > 1:
-        sys.exit(__doc__)
-    number = argv[0] if argv else str(asc_build_number.latest_uploaded())
+    wait, interval, timeout, number = parse_args(argv)
+    if number is None:
+        number = str(asc_build_number.latest_uploaded())
     env = {**asc.load_env(), **{k: v for k, v in os.environ.items() if k.isupper()}}
     key_id, issuer, bundle = env.get("ASC_KEY_ID"), env.get("ASC_ISSUER_ID"), env.get("APPLE_BUNDLE_ID")
     if not (key_id and issuer and bundle):
@@ -68,7 +131,12 @@ def main(argv):
         sys.exit("No external beta group on App Store Connect")
     for group_id, _ in groups:
         notes.send(*add_to_group_request(group_id, build_id), auth())
-    notes.send(*review_request(build_id), auth())
+    method, path, body = review_request(build_id)
+
+    def post():
+        return notes.exchange(method, path, body, auth())
+
+    submit_review(post, wait, interval, timeout)
     print(f"Build {number} added to {', '.join(name for _, name in groups)} and submitted for beta review")
 
 

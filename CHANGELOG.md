@@ -3,6 +3,14 @@
 ## Unreleased
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
+
+## v0.6.0 (2026-11-29)
+- `kit/tools/protect_main.sh`: apply a branch ruleset that blocks deletion and force-push, requires the checks in `KIT_REQUIRED_CHECKS` (default `tests` and `swift ready`), blocks direct pushes, and sets no bypass. Dry-run by default; `--apply` writes. Never weakens an existing kit ruleset (unions checks, keeps stricter review rules). Does not edit a ruleset with a different name. On HTTP 403 it says this plan does not enforce rulesets. Tests: `kit/tools/test_protect_main.sh` (fake gh, no network).
+- `kit/ios/testflight_beta.py --wait-for-review-slot`: opt-in poll when App Store Connect returns 422 `ANOTHER_BUILD_IN_REVIEW`, then submit. Never withdraws or cancels the other build. Default behaviour is unchanged. `--poll-interval` and `--timeout` are in seconds.
+- `kit/tools/lint_ops.py`: unguarded `xcodebuild` / `simctl` / `check_layouts.sh` calls, bash 3.2 empty-array expansions, and changelog date headings (a colon after the date is fine). Optional `KIT_LINT_CHANGELOG_POINTER`, `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`. Tests: `kit/tools/test_lint_ops.py`.
+- `kit/ios/test_testflight_guard.sh`: confirmation and `--dry-run` for `testflight.sh`. `kit/ios/test_check_layouts.sh` also checks caller cwd, phone order, the dump-token handshake, and the per-phone hard limit. `check_layouts.sh` now uses the caller's tree when invoked from another worktree, and kills a hung phone's process tree at the timeout.
+- Upgrade: optional. Set `KIT_REQUIRED_CHECKS` if you want a different required-check list; run `kit/tools/protect_main.sh` (dry-run) then `--apply` after you have checked the plan. Copy is not required for lint_ops or the TestFlight wait flag; `kit/tools/kit.sh update` is enough.
+
 ## v0.5.0 (2026-11-28)
 - **Upgrade, repos with a self-hosted runner: run `kit/tools/mac_runner.sh enable owner/repo` BEFORE copying the new `tests.yml` / `swift.yml`, or their CI moves to GitHub-hosted.**
 - CI runs on GitHub-hosted by default. `tests.yml` and `swift.yml` templates use a self-hosted runner only when the repo is private and its Actions variable `KIT_MAC_RUNNER` is set (value = runner label); `ci-on-github` still sends a PR to GitHub-hosted. Public repos always run on GitHub-hosted. Replaces the hard-coded `mac` label.
