@@ -196,6 +196,7 @@ lane_allowed() {
         run_js.sh|swift_gate.sh|test_cache.sh) return 0 ;;
         test_check_layouts_order.sh|test_lane.sh|test_mac_pass.sh|test_ops009.sh|test_qa.sh) return 0 ;;
         test_worktree.sh|test_mac_runner.sh|test_protect_main.sh|test_protected_checkout.sh|test_testflight_guard.sh|test_wrappers.sh) return 0 ;;
+        run_kit_test.sh|test_run_kit_test.sh) return 0 ;;
         worktree.sh) return 0 ;;
         try_idea_picture.sh|try_preview.sh) return 0 ;;
         *) return 1 ;;

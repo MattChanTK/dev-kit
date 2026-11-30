@@ -1,9 +1,12 @@
 # Changelog
 
 ## Unreleased
-- `kit/ios/test_testflight_guard.sh`: the no-tty check feeds `testflight.sh` `/dev/null`. Before, it inherited the caller's stdin, so `check.sh` hung for good when run with an open pipe that is not a terminal (agent shells).
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
+
+## v0.6.2 (2026-11-29)
+- `kit/tools/run_kit_test.sh`: run a kit self-test in a clean environment (`env -i` with PATH, HOME, TMPDIR, LANG, and `KIT_NO_ENV=1`). A project's `kit.env` and other inherited `KIT_*` cannot change the tests. `kit/tools/check.sh` uses it for every kit self-test. Apps that also run those tests should call the same script. Tests: `kit/tools/test_run_kit_test.sh`.
+- `kit/ios/test_testflight_guard.sh`: the no-tty check feeds `testflight.sh` `/dev/null` (was hanging `check.sh` when stdin was a pipe).
 
 ## v0.6.1 (2026-11-29)
 - `kit/tools/test_lint_ops.py`: clear `KIT_LINT_*` at the start so a project's `kit.env` cannot change the fixture results.

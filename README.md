@@ -19,7 +19,8 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/worktree.sh` | one worktree per session; prune when merged (squash aware) |
 | `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share a Mac |
 | `kit/tools/roll_changelog.py` | keep CHANGELOG under 80 KB |
-| `kit/tools/check.sh` | kit tests + the repo's `KIT_CHECKS` |
+| `kit/tools/check.sh` | kit tests (via `run_kit_test.sh`) + the repo's `KIT_CHECKS` |
+| `kit/tools/run_kit_test.sh` | run one kit self-test in a clean env (no project `kit.env`, no inherited `KIT_*`); apps that run kit tests should call this |
 | `kit/tools/kit.sh` | status / update / contribute |
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME`; commands from kit.env; queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
 | `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (and who started each: GitHub job, Claude session or terminal), log tails, load and swap, open PRs (one list over `KIT_DASHBOARD_REPOS`), booted simulators when Xcode is there; LaunchAgent install |
