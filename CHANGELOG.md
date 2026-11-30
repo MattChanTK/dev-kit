@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `kit/ios/test_testflight_guard.sh`: the no-tty check feeds `testflight.sh` `/dev/null`. Before, it inherited the caller's stdin, so `check.sh` hung for good when run with an open pipe that is not a terminal (agent shells).
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
 
