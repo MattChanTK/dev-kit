@@ -41,7 +41,7 @@ flowchart LR
 
 What a project gets:
 - `kit/tools/`: scripts (commit, push, secret scan, worktrees, lanes, QA, dashboard, lint, branch protection, ...).
-- Starter files copied once from `templates/`: `CLAUDE.md` rules for agents, `kit.env`, a `docs/` skeleton (CHANGELOG, BACKLOG, ARCHIVE, FEEDBACK, GLOSSARY, CODE_OVERVIEW, TESTING), a `tests.yml` CI workflow.
+- Starter files copied once from `templates/`: `AGENTS.md` rules for every agent (`CLAUDE.md` a symlink to it, `.gemini/settings.json` for Gemini CLI), `kit.env`, a `docs/` skeleton (CHANGELOG, BACKLOG, ARCHIVE, FEEDBACK, GLOSSARY, CODE_OVERVIEW, TESTING), a `tests.yml` CI workflow.
 
 Starter files belong to the project after install: edit them freely. Only `kit/` is managed by the kit.
 
