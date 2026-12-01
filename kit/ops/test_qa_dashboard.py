@@ -15,7 +15,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(os.path.dirname(HERE), "tools")
 sys.path.insert(0, TOOLS)
-sys.path.insert(0, HERE)   # first: kit/tools/ has a stub of the same name until v0.9.0
+sys.path.insert(0, HERE)   # first: kit/tools/ has a stub of the same name until v1.2.0
 import qa_dashboard as qd
 
 failures, count = 0, 0

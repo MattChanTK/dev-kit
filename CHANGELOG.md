@@ -1,16 +1,23 @@
 # Changelog
 
-## v0.8.0 (2026-12-01)
+## v1.1.0 (2026-12-01)
 - New **ops add-on** `kit/ops/`: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`, tests) moved out of core, so a project with no shared machine doesn't carry it (~1,550 lines). Lanes, `mac_runner.sh` (push.sh's runner guard needs it) and the `lint_ops` lane check stay in core.
-- `./install.sh <repo> --ops` adds it; `--ios` implies it. `kit.sh update` keeps `kit/ops/` where it was, in iOS projects, and in kits from before v0.8.0 that had the dashboard in `kit/tools/`. `kit.sh status`/`contribute` treat a missing `kit/ops/` like a missing `kit/ios/`.
-- Stubs at `kit/tools/qa_dashboard.py` and `kit/tools/dashboard_url.sh` run the new ones (a LaunchAgent installed from the old path keeps working). They go in v0.9.0.
-- Upgrade: `kit/tools/kit.sh update v0.8.0`, `kit/tools/check.sh`. Then replace `kit/tools/qa_dashboard.py` / `dashboard_url.sh` with `kit/ops/...` in your CLAUDE.md and docs, and on the dashboard machine run `python3 kit/ops/qa_dashboard.py --install-launchagent` once.
+- `./install.sh <repo> --ops` adds it; `--ios` implies it. `kit.sh update` keeps `kit/ops/` where it was, in iOS projects, and in kits from before v1.1.0 that had the dashboard in `kit/tools/`. `kit.sh status`/`contribute` treat a missing `kit/ops/` like a missing `kit/ios/`.
+- Stubs at `kit/tools/qa_dashboard.py` and `kit/tools/dashboard_url.sh` run the new ones (a LaunchAgent installed from the old path keeps working). They go in v1.2.0.
+- Upgrade: `kit/tools/kit.sh update v1.1.0`, `kit/tools/check.sh`. Then replace `kit/tools/qa_dashboard.py` / `dashboard_url.sh` with `kit/ops/...` in your CLAUDE.md and docs, and on the dashboard machine run `python3 kit/ops/qa_dashboard.py --install-launchagent` once.
 
-## v0.7.6 (2026-12-01)
+## v1.0.1 (2026-12-01)
 - `kit/tools/check.sh` runs the kit's self-tests only when `kit/` changed: a kit bump or kit edit on this branch (diff against the merge base with `origin/KIT_MAIN_BRANCH`), uncommitted or untracked kit files, or no base to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS; this saves ~25 s per check in every project. Decision in new `kit/tools/kit_selftest.sh` (tested). `KIT_SELFTEST=1` forces, `KIT_SELFTEST=0` skips. Inside dev-kit they always run.
 - `kit/tools/test_protected_checkout.sh` now runs in `check.sh` (it was never run). `test_lane.sh`'s lane allowlist loses 16 names of scripts that are not in `kit/tools` (one project's own tools, never scanned).
 - Docs: `docs/DAILY_BOT.md` folded into `docs/guide/daily-bot.md`; README's Mac runner setup moved to `docs/guide/ci.md`.
-- Upgrade: `kit/tools/kit.sh update v0.7.6`, `kit/tools/check.sh` (runs the kit tests once, since kit/ changed). Nothing else to do.
+- Upgrade: `kit/tools/kit.sh update v1.0.1`, `kit/tools/check.sh` (runs the kit tests once, since kit/ changed). Nothing else to do.
+## v1.0.0 (2026-12-01)
+- Agent rules in one file any agent reads. `templates/core/CLAUDE.md` is now `templates/core/AGENTS.md` (and `templates/ios/AGENTS.ios.md`). `CLAUDE.md` is a symlink to AGENTS.md for Claude Code. New `templates/core/.gemini/settings.json` points Gemini CLI at AGENTS.md. Antigravity, Codex and Cursor read AGENTS.md directly. No GEMINI.md: Antigravity loads AGENTS.md and GEMINI.md both (rules stack), so a second copy or link would put the rules in the prompt twice.
+- New `kit/tools/agent_rules.sh [repo]`: moves an existing CLAUDE.md to AGENTS.md (`git mv` when tracked) and links CLAUDE.md to it. Never deletes rules: a real CLAUDE.md next to AGENTS.md, or any GEMINI.md, is left alone with a note to merge it. `--check` only reports. `install.sh` runs it; `check.sh` runs `--check` in any repo with AGENTS.md or CLAUDE.md, so a project fails its check until it has moved.
+- `lint_ops.py` checks AGENTS.md (and CLAUDE.md once when it is a link).
+- `KIT_SECRET_ENV_FILES` (kit.env, default `.env.local`): the git-ignored env files whose values the secret scan blocks, the QA dashboard scrubs, `kit.sh contribute` scans with, and tools copy into new worktrees. A project that keeps keys in `.env` sets `KIT_SECRET_ENV_FILES=".env.local .env"`. Only `.env.local` is still sourced into the tools' environment.
+- Major version: every project must act (move its rules file) when it upgrades.
+- Upgrade: `kit/tools/kit.sh update v1.0.0`, then `kit/tools/agent_rules.sh` (moves CLAUDE.md to AGENTS.md, adds the link; merge and delete any GEMINI.md it names), copy `templates/core/.gemini/settings.json` if you use Gemini CLI, replace the old "CLAUDE.md" wording in your AGENTS.md intro with the template's line, set `KIT_SECRET_ENV_FILES` if your keys live in `.env`, run `kit/tools/check.sh`, commit.
 
 ## v0.7.5 (2026-12-01)
 - `kit/tools/lane.sh quick -- cmd`: quick jobs (a few seconds: CI gates, status checks) get their own slots (`KIT_LANE_QUICK_SLOTS`, default 10). A full light lane never blocks them. First come, first served among quick jobs. A quick run over `KIT_LANE_QUICK_MAX_S` (default 30) is stopped with its whole process group and exits 124.

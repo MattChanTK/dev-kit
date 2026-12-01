@@ -13,7 +13,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/kit.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
 latest_tag() { git ls-remote --tags --refs "$remote" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1; }
 fetch_tag() { git clone -q --depth 1 --branch "$1" "$remote" "$tmp/dk" 2>/dev/null || { echo "Can't fetch $1 from $remote"; exit 1; }; }
 # copy_kit <from> <to>: replace folder <to> with <from>, without __pycache__. Add-ons only where <to> had them:
-# kit/ios/; kit/ops/ (also kept for kit/ios/ and for kits from before v0.8.0, whose dashboard was in kit/tools/).
+# kit/ios/; kit/ops/ (also kept for kit/ios/ and for kits from before v1.1.0, whose dashboard was in kit/tools/).
 copy_kit() {
     local had_ios=0 had_ops=0; [ -d "$2/ios" ] && had_ios=1
     if [ -d "$2/ops" ] || [ -d "$2/ios" ] || [ -f "$2/tools/test_qa_dashboard.py" ]; then had_ops=1; fi
@@ -60,7 +60,7 @@ contribute)
     git -C "$tmp/dk" checkout -q -b "$branch"
     git -C "$tmp/dk" add -A kit
     # Scan with this repo's secret values (dev-kit git-ignores these files).
-    for f in CLAUDE.local.md .env.local; do [ -f "$f" ] && cp "$f" "$tmp/dk/"; done
+    for f in CLAUDE.local.md ${KIT_SECRET_ENV_FILES:-.env.local}; do f=${f%,}; [ -f "$f" ] && cp "$f" "$tmp/dk/"; done
     (cd "$tmp/dk" && python3 kit/tools/scan_secrets.py) || { echo "Not pushed: secret found"; exit 1; }
     git -C "$tmp/dk" commit -q -m "From $(basename "$(pwd)") on $pinned: kit edits" -m "$ATTRIBUTION"
     git -C "$tmp/dk" push -q -u origin "$branch"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Moved to kit/ops/qa_dashboard.py (ops add-on, v0.8.0). This stub runs it there, so an installed LaunchAgent keeps
-working until you re-run `python3 kit/ops/qa_dashboard.py --install-launchagent`. Removed in v0.9.0."""
+"""Moved to kit/ops/qa_dashboard.py (ops add-on, v1.1.0). This stub runs it there, so an installed LaunchAgent keeps
+working until you re-run `python3 kit/ops/qa_dashboard.py --install-launchagent`. Removed in v1.2.0."""
 import os
 import sys
 if __name__ != "__main__":
