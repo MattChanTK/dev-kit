@@ -8,6 +8,13 @@ Env:
   KIT_LANE_DIR          lock directory (default: ${TMPDIR}/kit-lanes)
   KIT_LANE_LIGHT_SLOTS  light slot count (default 3)
   KIT_LANE_RANK         inherited rank: 1=light, 2=heavy
+  KIT_LANE_LOG          log file this run already writes to (qa.sh sets it); recorded, not copied again
+  KIT_QA_LOG_DIR        where a run without KIT_LANE_LOG writes lane-<time>-<pid>-<command>.log (default ~/qa-logs)
+  KIT_LANE_LOG_KEEP     how many lane-*.log files to keep there (default 50)
+
+Output: a run's stdout and stderr still go to the caller, and are also copied to its log so the QA
+dashboard can show it. The command sees pipes, not a terminal (no colour). If the log can't be
+made, the run goes on without one.
 
 Best-effort status for tools/qa_dashboard.py: <lock dir>/meta/<pid>.json while
 waiting or holding, removed at exit. Errors never touch the lock; a kill -9
@@ -128,16 +135,87 @@ def try_lock(fh):
         return False
 
 
-def run_command(cmd):
+def log_dir(env):
+    return env.get("KIT_QA_LOG_DIR") or os.path.expanduser("~/qa-logs")
+
+
+def keep_count(env):
+    try:
+        return max(1, int(env.get("KIT_LANE_LOG_KEEP", "50")))
+    except ValueError:
+        return 50
+
+
+def prune_logs(d, keep):
+    try:
+        logs = sorted((e for e in os.scandir(d) if e.is_file() and e.name.startswith("lane-") and e.name.endswith(".log")),
+                      key=lambda e: e.stat().st_mtime, reverse=True)
+        for e in logs[keep:]:
+            os.unlink(e.path)
+    except OSError:
+        pass
+
+
+def open_log(cmd, env, now=None):
+    """(path, file) for a new lane-*.log in the log dir, or (None, None)."""
+    try:
+        d = log_dir(env)
+        os.makedirs(d, exist_ok=True)
+        slug = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(cmd[0]))[:40] or "run"
+        name = "lane-%s-%d-%s.log" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(now)), os.getpid(), slug)
+        path = os.path.join(d, name)
+        fh = open(path, "ab", buffering=0)
+        prune_logs(d, keep_count(env))
+        return path, fh
+    except OSError:
+        return None, None
+
+
+def pump(src, dst, log, lock):
+    """Copy a child's pipe to our stream and the log until EOF. Log errors stop logging, not output."""
+    while True:
+        try:
+            chunk = os.read(src.fileno(), 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        try:
+            dst.write(chunk)
+            dst.flush()
+        except OSError:
+            pass
+        if log is not None:
+            with lock:
+                try:
+                    log.write(chunk)
+                except OSError:
+                    pass
+
+
+def run_command(cmd, log=None):
     # Keep the lock fd in this process (CLOEXEC, not inherited). A child like
     # sleep or xcodebuild then cannot pin the slot after this process is killed.
-    proc = subprocess.Popen(cmd)
+    if log is None:
+        proc = subprocess.Popen(cmd)
+    else:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     def forward(signum, _frame):
         if proc.poll() is None:
             proc.send_signal(signum)
     signal.signal(signal.SIGINT, forward)
     signal.signal(signal.SIGTERM, forward)
-    raise SystemExit(proc.wait())
+    if log is None:
+        raise SystemExit(proc.wait())
+    lock = threading.Lock()
+    pumps = [threading.Thread(target=pump, args=(proc.stdout, sys.stdout.buffer, log, lock), daemon=True),
+             threading.Thread(target=pump, args=(proc.stderr, sys.stderr.buffer, log, lock), daemon=True)]
+    for t in pumps:
+        t.start()
+    code = proc.wait()
+    for t in pumps:
+        t.join()
+    raise SystemExit(code)
 
 
 def acquire_heavy():
@@ -205,10 +283,18 @@ def main(argv):
     try:
         if have < rank:
             META.update(lane=kind, command=" ".join(cmd), cwd=os.getcwd(), **started_by(os.environ))
+            log = None
+            if os.environ.get("KIT_LANE_LOG"):
+                META["log"] = os.path.basename(os.environ["KIT_LANE_LOG"])
+            else:
+                path, log = open_log(cmd, os.environ)
+                if path:
+                    META["log"] = os.path.basename(path)
+                    os.environ["KIT_LANE_LOG"] = path   # nested lane runs record it, don't copy again
             held = acquire_heavy() if kind == "heavy" else acquire_light()
             globals()["_LANE_FILES"] = held
             os.environ["KIT_LANE_RANK"] = str(rank)
-            run_command(cmd)
+            run_command(cmd, log)
         else:
             os.execvp(cmd[0], cmd)
     except OSError as exc:

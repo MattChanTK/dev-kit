@@ -26,13 +26,13 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values, git email, key shapes |
 | `kit/tools/scrub_report.py` | scrub keys, tokens, emails, device IDs from logs |
 | `kit/tools/worktree.sh` | one worktree per session; prune when merged (squash aware) |
-| `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share one machine |
+| `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share one machine; each run's output is also saved to `~/qa-logs/lane-*.log` for the dashboard |
 | `kit/tools/roll_changelog.py` | keep CHANGELOG under 80 KB |
 | `kit/tools/check.sh` | kit tests (via `run_kit_test.sh`) + the repo's `KIT_CHECKS` |
 | `kit/tools/run_kit_test.sh` | run one kit self-test in a clean env (no project `kit.env`, no inherited `KIT_*`); apps that run kit tests should call this |
 | `kit/tools/kit.sh` | status / update / contribute |
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME`; commands from kit.env (a project plugs its own selector in with `KIT_QA_SELECT`); queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
-| `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (and who started each: GitHub job, Claude session or terminal), log tails, load, open PRs (one list over `KIT_DASHBOARD_REPOS`). macOS only: swap, booted simulators (with Xcode), auto-start as a LaunchAgent |
+| `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (who started each: GitHub job link, Claude session or terminal; tap a row for its log), log tails, load, open PRs (one list over `KIT_DASHBOARD_REPOS`). macOS only: swap, booted simulators (with Xcode), auto-start as a LaunchAgent |
 | `kit/tools/protect_main.sh` | apply a branch ruleset: block deletion and force-push, require the checks in `KIT_REQUIRED_CHECKS`, block direct pushes, no bypass. Dry-run default; `--apply` writes. Never weakens an existing kit ruleset. On HTTP 403, says this plan does not enforce rulesets. The default list is `tests` and `swift ready` (iOS); a project without the add-on must set `KIT_REQUIRED_CHECKS=tests` |
 | `kit/tools/lint_ops.py` | bash 3.2 empty-array expansions (the bash macOS ships), changelog date headings (optional colon), and for iOS projects unguarded `xcodebuild` / `simctl` / `check_layouts.sh`. Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER` |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
@@ -66,7 +66,7 @@ Set up (on the Mac, in the repo's checkout):
    - Runner already in `~/actions-runners/<repo>`: `kit/tools/mac_runner.sh enable owner/repo [label]` (sets the variable only).
    - Runner somewhere else (set up by hand): `gh variable set KIT_MAC_RUNNER --repo owner/repo --body <label>`. Its label is in the repo's Settings > Actions > Runners. `audit` won't see it; to fix, remove it on GitHub and `register` again.
 3. Set the variable before step 4 merges, or CI goes to GitHub-hosted.
-4. Copy `templates/core/.github/workflows/tests.yml` (and `templates/ios/.github/workflows/swift.yml` for iOS) into `.github/workflows/`, keeping your env values. `kit/tools/check.sh`, commit, PR. That PR's CI should run on the Mac.
+4. Copy `templates/core/.github/workflows/tests.yml` (runs `check.sh` in a light lane, so it queues with local runs and shows on the QA dashboard) (and `templates/ios/.github/workflows/swift.yml` for iOS) into `.github/workflows/`, keeping your env values. `kit/tools/check.sh`, commit, PR. That PR's CI should run on the Mac.
 
 Turn off: `kit/tools/mac_runner.sh remove owner/repo`, or delete the variable in Settings > Secrets and variables > Actions (runner stays, CI goes to GitHub-hosted).
 
@@ -76,5 +76,8 @@ Never put a self-hosted runner on a public repo: a pull request from a fork can 
 - Before making a repo public: `kit/tools/mac_runner.sh remove owner/repo` (stops, unregisters, clears the variable).
 - `kit/tools/mac_runner.sh audit` lists every runner on the machine and flags any whose repo is not private.
 - `kit/tools/push.sh` refuses to push from a checkout whose repo has a runner here and is not private.
+
+## Future work (contributions welcome)
+- **Linux self-hosted runner.** `mac_runner.sh` is macOS only (launchd, osx-arm64 package). A Linux version would install the runner as a systemd service with the same private-repo guards. Wanted from someone who runs CI on their own Linux box: build it, test it there, open a PR.
 
 Per-repo settings: `kit.env` (tracked). Secrets: `.env.local`, `CLAUDE.local.md` (git-ignored). Never commit secrets here.

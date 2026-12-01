@@ -357,6 +357,7 @@ def lanes(ldir, now=None):
         row = {"pid": rec.get("pid"), "command": scrub(str(rec.get("command") or "")), "cwd": cwd,
                "clone": os.path.basename(cwd.rstrip("/")) or cwd, "branch": rec.get("branch"), "slot": rec.get("slot"),
                "by": scrub(str(rec.get("by") or "")) or None,
+               "log": rec.get("log") if isinstance(rec.get("log"), str) and rec["log"] == os.path.basename(rec["log"]) else None,
                "by_url": rec.get("by_url") if str(rec.get("by_url") or "").startswith("https://github.com/") else None}
         if rec.get("state") == "running" and started:
             row["elapsed_s"] = round(now - started, 1)
@@ -710,14 +711,16 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}a{color:var(--acc);text-decoration:none}
 pre{margin:8px 0 0;max-height:55vh;overflow:auto;background:#0b0d10;border-radius:8px;padding:8px;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 select{width:100%;font-size:15px;background:#0b0d10;color:var(--fg);border:1px solid #262a33;border-radius:8px;padding:6px}
-#stale{font-size:12px}
+#stale{font-size:12px}.desc{margin:-4px 0 8px}.stack{display:flex;flex-direction:column;gap:12px;min-width:0}.pick{cursor:pointer}.pick:hover,.sel{background:#20242d;border-radius:6px}.scroll{max-height:72vh;overflow-y:auto;overscroll-behavior:contain}
+.card.top,.stack .card{display:flex;flex-direction:column}
+@media (min-width:1000px){.top{height:380px}.top .scroll{flex:1;min-height:0;max-height:none}.grow{flex:1;min-height:0}}
 </style></head><body>
 <h1><span>__TITLE__</span><span id="stale" class="dim">loading…</span></h1>
 <div class="grid">
-<div class="card"><h2>Heavy lane</h2><div id="heavy"></div></div>
-<div class="card"><h2>Light lane</h2><div id="light"></div></div>
-<div class="card"><h2>Mac health</h2><div id="health"></div></div>
-<div class="card"><h2>Open PRs</h2><div id="prs"></div></div>
+<div class="card top"><h2>Heavy lane</h2><div class="dim desc">One run at a time: builds and other big jobs.</div><div class="scroll" id="heavy"></div></div>
+<div class="card top"><h2>Light lane</h2><div class="dim desc" id="lightdesc">A few runs at once: tests and quick checks.</div><div class="scroll" id="light"></div></div>
+<div class="stack top"><div class="card"><h2>Mac health</h2><div class="scroll" id="health"></div></div>
+<div class="card grow"><h2>Open PRs</h2><div class="scroll" id="prs"></div></div></div>
 <div class="card" style="grid-column:1/-1"><h2>Logs</h2><select id="logsel"></select><pre id="tail"></pre></div>
 </div>
 <script>
@@ -727,16 +730,16 @@ const $ = id => document.getElementById(id);
 function el(tag, cls, text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function dur(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?`${h}h ${m}m`:m?`${m}m ${r}s`:`${r}s`;}
 function ago(t){return t?dur(Date.now()/1000-t)+" ago":"never";}
-function by(r,h){if(!h.by)return;const d=el("div","dim");
-  if(h.by_url){const a=el("a","",h.by);a.href=h.by_url;a.target="_blank";a.rel="noreferrer";d.append("by ",a);}else d.textContent="by "+h.by;r.append(d);}
+function by(r,h){if(!h.by)return;
+  if(h.by_url){const a=el("a","",h.by);a.href=h.by_url;a.target="_blank";a.rel="noreferrer";a.addEventListener("click",e=>e.stopPropagation());r.append(a);}else r.append(el("div","",h.by));}
+function pick(r,h){if(!h.log)return;r.classList.add("pick");if(h.log===chosen)r.classList.add("sel");
+  r.addEventListener("click",()=>{chosen=h.log;pinned=true;tick();$("logsel").scrollIntoView({behavior:"smooth",block:"start"});});}
 function lane(box, l){
   box.replaceChildren();
   const used=l.holders.length;
   box.append(el("div","",`${used}/${l.slots} busy · ${l.waiters.length} waiting`));
-  for(const h of l.holders){const r=el("div","row");r.append(el("div","cmd",h.command));
-    by(r,h);r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
-  for(const w of l.waiters){const r=el("div","row");r.append(el("div","cmd",w.command));
-    by(r,w);r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
+  for(const h of l.holders){const r=el("div","row");pick(r,h);by(r,h);r.append(el("div","cmd",h.command));r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
+  for(const w of l.waiters){const r=el("div","row");pick(r,w);by(r,w);r.append(el("div","cmd",w.command));r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
 }
 function health(box,h){
   box.replaceChildren();
@@ -774,7 +777,7 @@ async function tick(){
     const r=await fetch("/api/status"+(pinned&&chosen?"?log="+encodeURIComponent(chosen):""),{credentials:"same-origin",cache:"no-store"});
     if(r.status===401){$("stale").textContent="token needed: open the bookmark URL";$("stale").className="bad";return;}
     const s=await r.json();
-    lane($("heavy"),s.lanes.heavy);lane($("light"),s.lanes.light);health($("health"),s.health);prs($("prs"),s.prs);logs(s.logs);
+    lane($("heavy"),s.lanes.heavy);lane($("light"),s.lanes.light);$("lightdesc").textContent=`Up to ${s.lanes.light.slots} runs at once: tests and quick checks.`;health($("health"),s.health);prs($("prs"),s.prs);logs(s.logs);
     $("stale").textContent=`${s.host} · ${new Date(s.generated_at*1000).toLocaleTimeString()}`;$("stale").className="dim";
   }catch(e){$("stale").textContent="offline (retrying)";$("stale").className="bad";}
 }

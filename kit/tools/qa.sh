@@ -79,6 +79,7 @@ start_log() {
     mkdir -p "$dir"
     local log; log="$dir/qa-${KIT_PROJECT:-$(basename "$QA_ROOT")}-$1-$(date +%Y%m%d-%H%M%S).log"
     exec > >(tee -a "$log") 2>&1
+    export KIT_LANE_LOG=$log   # lane.sh records it (dashboard row -> this log) and doesn't copy output again
     echo "log: $log"
 }
 verdict() {   # verdict <label> <status> [GO]

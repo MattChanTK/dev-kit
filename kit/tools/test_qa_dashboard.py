@@ -262,6 +262,16 @@ def by_fields():
     write_meta(me, "heavy", "running")
     return ok
 test("holder shows who started it; only github.com links", by_fields)
+
+
+def log_field():
+    write_meta(me, "heavy", "running", log="lane-1-bash.log")
+    ok = status()["lanes"]["heavy"]["holders"][0]["log"] == "lane-1-bash.log"
+    write_meta(me, "heavy", "running", log="../x.log")
+    ok = ok and status()["lanes"]["heavy"]["holders"][0]["log"] is None
+    write_meta(me, "heavy", "running")
+    return ok and status()["lanes"]["heavy"]["holders"][0]["log"] is None
+test("holder names its log file; no paths", log_field)
 test("newest log is selected and its tail is scrubbed",
      lambda: (lambda l: l["selected"] == "new.log" and "line1" in l["tail"] and "sk-or" not in l["tail"]
               and "example.com" not in l["tail"])(status()["logs"]))

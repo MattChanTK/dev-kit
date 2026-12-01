@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.0 (2026-12-01)
+- `templates/core/.github/workflows/tests.yml`: `check.sh` runs through `kit/tools/lane.sh light`. On a self-hosted runner the CI job now queues with local runs (Claude sessions, terminal) and shows on the QA dashboard. Steps inside that call `lane.sh light` again take no second slot.
+- QA dashboard: each lane row starts with who started it; a GitHub job is a link to its run. One line under each lane title says what it is for (heavy: one run at a time; light: up to N at once).
+- Logs for every lane run: `lane.sh` copies a run's stdout and stderr (still printed as before) to `~/qa-logs/lane-<time>-<pid>-<command>.log` (`KIT_QA_LOG_DIR`), keeps the newest 50 (`KIT_LANE_LOG_KEEP`), and names it in the lane status file. `qa.sh` exports `KIT_LANE_LOG` so its own log is named and not copied twice; nested lane runs reuse the parent's log. Commands see pipes, not a terminal (no colour). `run_kit_test.sh` points tests at `${TMPDIR}/kit-test-logs`.
+- QA dashboard: tap a lane row to select and tail its log (the blue link still opens the GitHub run). Open PRs stacked under Mac health; lane, health and PR cards scroll; top row 380 px tall on wide screens (Open PRs fills its column).
+- README: Future work: Linux self-hosted runner, for a Linux user to build and contribute.
+- Upgrade: `kit/tools/kit.sh update v0.7.0`, copy the new `tests.yml` (keep your env values), restart the dashboard (`qa_dashboard.py --install-launchagent`).
+
 ## v0.6.3 (2026-12-01)
 - `kit/tools/test_kit.sh`: the `kit.sh contribute` check sets a dummy git identity. CI runners have none, so the commit failed (`Author identity unknown`) since v0.6.2 ran self-tests in a clean env.
 - `docs/DAILY_BOT.md`: how a daily maintenance agent works on a kit repo (kit step, `check.sh` in-session; iOS add-on: Swift checks only via the Mac runner, label race) and lessons from a running project. No prompt template: each project keeps its own.
