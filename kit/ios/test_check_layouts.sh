@@ -94,4 +94,83 @@ hard_limit_probe() (
 hard_limit=$(hard_limit_probe 2>/dev/null)
 is "per-phone hard limit" "$hard_limit" "1 0 0"
 
+# Text sizes per shot line (4th column): only those sizes; grouped by size, default sizes first.
+printf 'home | portrait | -a 1\nbig | portrait | -b 2 | xxl, large\n' > "$tmp/sizes_shots.txt"
+plan=$(KIT_LAYOUT_SHOTS="$tmp/sizes_shots.txt" kit/ios/check_layouts.sh 'Phone A' --print-plan 2>/dev/null | tr '\n' ';')
+is "per-line text sizes" "$plan" "Phone A|large|home|portrait|-a 1;Phone A|large|big|portrait|-b 2;Phone A|xl|home|portrait|-a 1;Phone A|xxl|big|portrait|-b 2;"
+is "per-line size filter" "$(KIT_LAYOUT_SHOTS="$tmp/sizes_shots.txt" kit/ios/check_layouts.sh 'Phone A' --print-plan --text-size xxl 2>/dev/null)" "Phone A|xxl|big|portrait|-b 2"
+
+# Session mode helpers: the command file (args split like a shell), and the ready / ack marker wait.
+session_probe() (
+    eval "$(awk '/^(wait_for_marker|write_command)\(\) \{/{p=1} p{print} p && /^\}$/{p=0}' "$script")"
+    d=$(mktemp -d)
+    write_command "$d/cmd.json" T1 selected landscapeLeft "-shot 'A B' -icons YES"
+    cmd=$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c["token"], c["state"], c["orientation"], "|".join(c["args"]))' "$d/cmd.json")
+    ( sleep 0.3; printf '{"session":"S1"}' > "$d/ready.json" ) &
+    wait_for_marker "$d/ready.json" session S1 2; ready=$?
+    wait_for_marker "$d/ready.json" session S2 0.4; other=$?
+    [ -f "$d/cmd.json.tmp" ] && tmpfile=left || tmpfile=gone
+    rm -rf "$d"
+    echo "$cmd;$ready $other;$tmpfile"
+)
+is "session command and markers" "$(session_probe 2>/dev/null)" "T1 selected landscapeLeft -shot|A B|-icons|YES;0 1;gone"
+grep -q 'run_session "\$name" "\$udid"' "$script" && grep -q 'app never ready' "$script" && grep -q 'command not acknowledged' "$script" \
+    && ok || fail "session mode: run_session wired with its never-ready and no-ack failures"
+
+# Session mode end to end with a fake simulator: a fake app writes ready, acks each command and dumps its frames.
+fake_session() (
+    eval "$(awk '/^(wait_for_marker|write_command|wait_for_probe|screenshot|run_session)\(\) \{/{p=1} p{print} p && /^\}$/{p=0}' "$script")"
+    KIT_DIR=$tmp/kit; fdata=$(mktemp -d); mkdir -p "$fdata/Documents"; out=$(mktemp -d)
+    dump_name=dump.json; bundle=b; launch_args="-x 1"; ready_timeout=2; step_timeout=2
+    rules=$fdata/rules.json
+    printf '{"container":"p","states":{"home":{"required":["p","a"]},"sheet":{"required":["s"]}}}' > "$rules"
+    shots=$'large|home|portrait|-a 1\nlarge|sheet|portrait|\nxl|home|landscapeLeft|'
+    mode=${1:-good}
+    sim() {
+        case "$1" in
+            get_app_container) echo "$fdata" ;;
+            launch) if [ "$mode" != dead ]; then fake_app "$fdata/Documents" "$mode" "$@" >/dev/null 2>&1 & fi ;;
+            io) touch "${@: -1}" ;;
+        esac
+        return 0
+    }
+    fake_app() {
+        python3 -c '
+import json, os, sys, time
+d, mode, argv = sys.argv[1], sys.argv[2], sys.argv[3:]
+session = argv[argv.index("-kitLayoutSessionID") + 1]
+json.dump({"session": session}, open(os.path.join(d, "kit-layout-ready.json"), "w"))
+seen, size = set(), "large"
+end = time.time() + 8
+while time.time() < end and os.path.isdir(d) and not os.path.exists(os.path.join(d, "..", "stop")):
+    try:
+        c = json.load(open(os.path.join(d, "kit-layout-command.json")))
+    except (OSError, ValueError):
+        time.sleep(0.05); continue
+    if c["token"] in seen:
+        time.sleep(0.05); continue
+    seen.add(c["token"])
+    if mode == "noack" and c["state"] == "sheet":
+        continue
+    json.dump({"token": c["token"]}, open(os.path.join(d, "kit-layout-ack.json"), "w"))
+    ids = ["p", "a"] if c["state"] == "home" else ["p"]   # sheet forgets "s": a rule failure
+    frames = [{"id": i, "x": 0, "y": 0, "width": 100 if i == "p" else 10, "height": 100 if i == "p" else 10} for i in ids]
+    json.dump({"token": c["token"], "state": c["state"], "frames": frames}, open(os.path.join(d, "dump.json"), "w"))
+' "$@"
+    }
+    run_session "Phone A" UDID; rc=$?
+    touch "$fdata/stop"
+    rm -rf "$fdata" "$out"
+    echo "rc=$rc"
+)
+good=$(fake_session good 2>/dev/null)
+is "session: passes and fails per shot" "$(printf '%s\n' "$good" | grep -cE '^PASS Phone A / (large / portrait / home|xl / landscapeLeft / home)$')" 2
+expect_line() { printf '%s\n' "$2" | grep -q -- "$3" && ok || fail "$1: no '$3' in: $2"; }
+expect_line "session: rule failure reported" "$good" "FAIL Phone A / large / portrait / sheet: s missing"
+expect_line "session: exit 1 on a failure" "$good" "rc=1"
+expect_line "session: no ack fails that shot" "$(fake_session noack 2>/dev/null)" "command not acknowledged"
+dead=$(fake_session dead 2>/dev/null)
+expect_line "session: never ready after one relaunch" "$dead" "app never ready"
+expect_line "session: relaunched once" "$dead" "relaunching once"
+
 [ $fails -eq 0 ] && echo "PASS $checks check_layouts checks" || { echo "FAIL $fails of $checks check_layouts checks"; exit 1; }

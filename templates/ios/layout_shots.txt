@@ -1,3 +1,5 @@
-# kit/ios/check_layouts.sh shots: state | orientations (comma list) | extra launch arguments
+# kit/ios/check_layouts.sh shots: state | orientations (comma list) | extra launch arguments | text sizes (optional,
+# comma list; default KIT_LAYOUT_TEXT_SIZES). In session mode (KIT_LAYOUT_SESSION=1) the arguments go in the command
+# file's "args" list instead of a launch.
 # The app reads -kitLayoutState and -kitLayoutOrientation (DEBUG) and shows that state. Rules per state: layout_rules.json.
 home | portrait,landscapeLeft,landscapeRight |
