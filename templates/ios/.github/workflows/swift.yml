@@ -19,6 +19,9 @@
 # `swift ready` is the one check to make required on main. The workflow has no path filter, so it
 # reports on every PR. Run by hand (workflow_dispatch) it honors a Mac pass for tests and Debug,
 # and can also run an unsigned Release build and the layout check in the same Mac job.
+# Every run: step goes through kit/tools/lane.sh (lint_ops.py workflows checks it), so each job shows on the QA
+# dashboard and queues with local runs: gate and verdict steps in the quick slots (a few seconds, never blocked by
+# long light runs), tests light, builds and layouts heavy.
 # Timeouts: 10 minutes on a PR (tests and Debug), 15 when a dispatch may include layouts.
 # dev-kit template: set the env values below.
 name: Swift
@@ -93,12 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          if [ -z "${PR}" ]; then echo "app=true" >> "${GITHUB_OUTPUT}"; exit 0; fi
-          files=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename')
-          app=$(printf '%s\n' "${files}" | kit/ios/swift_gate.sh app-changed)
-          echo "app=${app}" >> "${GITHUB_OUTPUT}"
+        run: kit/tools/lane.sh quick -- kit/ios/swift_gate.sh ci-files
       - id: check
         env:
           EVENT: ${{ github.event_name }}
@@ -109,16 +107,7 @@ jobs:
           SKIP_TESTS: ${{ github.event.inputs.skip_tests }}
           SKIP_RELEASE: ${{ github.event.inputs.skip_release }}
           SKIP_LAYOUTS: ${{ github.event.inputs.skip_layouts }}
-        run: |
-          set -euo pipefail
-          decision=$(kit/ios/swift_gate.sh decide)
-          echo "decision=${decision}" >> "${GITHUB_OUTPUT}"
-          if [ "$(kit/ios/mac_pass_check.sh --local HEAD)" = skip ] || [ "${SKIP_TESTS:-}" = true ]; then
-            echo "skip_tests=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "skip_tests=false" >> "${GITHUB_OUTPUT}"
-          fi
-          echo "Swift gate: ${decision}" | tee -a "${GITHUB_STEP_SUMMARY}"
+        run: kit/tools/lane.sh quick -- kit/ios/swift_gate.sh ci-check
 
   swift:
     name: mac checks
@@ -133,25 +122,11 @@ jobs:
           persist-credentials: true   # push refs/notes/mac-pass
 
       - name: Select Xcode 27.2
-        run: |
-          set -euo pipefail
-          if xcodebuild -version 2>/dev/null | head -1 | grep -q 'Xcode 27.2'; then
-            xcodebuild -version
-            exit 0
-          fi
-          if [ -d /Applications/Xcode_27.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_27.2.app
-            xcodebuild -version
-            exit 0
-          fi
-          echo "Xcode 27.2 is not selected on this runner."
-          xcodebuild -version || true
-          ls /Applications/Xcode*.app || true
-          exit 1
+        run: kit/tools/lane.sh quick -- kit/ios/select_xcode.sh 27.2
 
       - name: Swift tests (KIT_TEST_CMD)
         if: needs.gate.outputs.skip_tests != 'true'
-        run: bash -c "$KIT_TEST_CMD"
+        run: kit/tools/lane.sh light -- bash -c "$KIT_TEST_CMD"
 
       - name: Debug build (unsigned)
         if: needs.gate.outputs.skip_tests != 'true'
@@ -184,7 +159,7 @@ jobs:
             echo "Tests did not run; not recording a Mac pass."
             exit 0
           fi
-          kit/ios/mac_pass.sh
+          kit/tools/lane.sh light -- kit/ios/mac_pass.sh
 
       - name: Release build (unsigned)
         if: github.event_name == 'workflow_dispatch' && inputs.skip_release != true
@@ -235,7 +210,7 @@ jobs:
             [ -n "$item" ] && args+=(--pass "$item")
           done
           echo "Layout check (project tool): tools/check_layouts.sh ${args[*]}"
-          tools/check_layouts.sh "${args[@]}"
+          kit/tools/lane.sh heavy -- tools/check_layouts.sh "${args[@]}"
 
   ready:
     name: swift ready
@@ -251,5 +226,5 @@ jobs:
       - env:
           DECISION: ${{ needs.gate.outputs.decision }}
           SWIFT_RESULT: ${{ needs.swift.result }}
-        run: kit/ios/swift_gate.sh verdict | tee -a "${GITHUB_STEP_SUMMARY}"; exit "${PIPESTATUS[0]}"
+        run: kit/tools/lane.sh quick -- kit/ios/swift_gate.sh verdict | tee -a "${GITHUB_STEP_SUMMARY}"; exit "${PIPESTATUS[0]}"
 

@@ -26,7 +26,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values, git email, key shapes |
 | `kit/tools/scrub_report.py` | scrub keys, tokens, emails, device IDs from logs |
 | `kit/tools/worktree.sh` | one worktree per session; prune when merged (squash aware) |
-| `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share one machine; each run's output is also saved to `~/qa-logs/lane-*.log` for the dashboard |
+| `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share one machine, plus quick slots (⚡, 30 s cap) for few-second jobs like CI gates; `lint_ops.py workflows` makes every self-hosted CI step use one; each run's output is also saved to `~/qa-logs/lane-*.log` for the dashboard |
 | `kit/tools/roll_changelog.py` | keep CHANGELOG under 80 KB |
 | `kit/tools/check.sh` | kit tests (via `run_kit_test.sh`) + the repo's `KIT_CHECKS` |
 | `kit/tools/run_kit_test.sh` | run one kit self-test in a clean env (no project `kit.env`, no inherited `KIT_*`); apps that run kit tests should call this |
@@ -34,7 +34,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME`; commands from kit.env (a project plugs its own selector in with `KIT_QA_SELECT`); queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
 | `kit/tools/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (who started each: GitHub job link, Claude session or terminal; tap a row for its log), log tails, load, open PRs (one list over every recently active repo of yours that uses dev-kit, or over `KIT_DASHBOARD_REPOS`). macOS only: swap, booted simulators (with Xcode), auto-start as a LaunchAgent |
 | `kit/tools/protect_main.sh` | apply a branch ruleset: block deletion and force-push, require the checks in `KIT_REQUIRED_CHECKS`, block direct pushes, no bypass. Dry-run default; `--apply` writes. Never weakens an existing kit ruleset. On HTTP 403, says this plan does not enforce rulesets. The default list is `tests` and `swift ready` (iOS); a project without the add-on must set `KIT_REQUIRED_CHECKS=tests` |
-| `kit/tools/lint_ops.py` | bash 3.2 empty-array expansions (the bash macOS ships), changelog date headings (optional colon), and for iOS projects unguarded `xcodebuild` / `simctl` / `check_layouts.sh`. Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER` |
+| `kit/tools/lint_ops.py` | bash 3.2 empty-array expansions (the bash macOS ships), changelog date headings (optional colon), self-hosted workflow steps outside `lane.sh`, and for iOS projects unguarded `xcodebuild` / `simctl` / `check_layouts.sh`. Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER` |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
 | `kit/tools/mac_runner.sh` | optional self-hosted Mac runner for a private repo (macOS host only; see below) |
 | `templates/core/` | `tests.yml` workflow, CLAUDE.md rules (caveman talk, short sessions, worktrees, merge gate), docs skeleton, kit.env.example |

@@ -11,7 +11,11 @@
 #   kit/ios/swift_gate.sh app-changed  stdin: PR filenames, one per line; prints true if any needs the Swift check, else false.
 #   kit/ios/swift_gate.sh ui-changed   stdin: PR filenames, one per line; prints true if any can change
 #     what the layout check screenshots (views, overlay, camera/UI helpers, assets, template photos).
-# Tested by kit/ios/test_mac_pass.sh.
+#   kit/ios/swift_gate.sh ci-files   the workflow's gate step: env PR, GH_TOKEN, GITHUB_REPOSITORY; writes app=true|false
+#     to $GITHUB_OUTPUT (no PR, e.g. a dispatch: true).
+#   kit/ios/swift_gate.sh ci-check   the workflow's gate step: decide's env; writes decision= and skip_tests= to
+#     $GITHUB_OUTPUT and one line to $GITHUB_STEP_SUMMARY. Both run under kit/tools/lane.sh quick in the workflow.
+# Tested by kit/ios/test_swift_gate.sh.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/../tools/lib.sh"
@@ -60,5 +64,20 @@ app-changed)
     grep -qE "$APP_FILE_RE" && echo true || echo false ;;
 ui-changed)
     grep -qE "$UI_FILE_RE" && echo true || echo false ;;
-*) echo "usage: kit/ios/swift_gate.sh decide|verdict|app-changed|ui-changed"; exit 2 ;;
+ci-files)
+    out=${GITHUB_OUTPUT:?ci-files runs in GitHub Actions}
+    if [ -z "${PR:-}" ]; then echo "app=true" >> "$out"; exit 0; fi
+    files=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" --paginate --jq '.[].filename') || exit 1
+    echo "app=$(printf '%s\n' "$files" | "$0" app-changed)" >> "$out" ;;
+ci-check)
+    out=${GITHUB_OUTPUT:?ci-check runs in GitHub Actions}
+    decision=$("$0" decide) || exit 1
+    echo "decision=${decision}" >> "$out"
+    if [ "$("$here/mac_pass_check.sh" --local HEAD)" = skip ] || [ "${SKIP_TESTS:-}" = true ]; then
+        echo "skip_tests=true" >> "$out"
+    else
+        echo "skip_tests=false" >> "$out"
+    fi
+    echo "Swift gate: ${decision}" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" ;;
+*) echo "usage: kit/ios/swift_gate.sh decide|verdict|app-changed|ui-changed|ci-files|ci-check"; exit 2 ;;
 esac

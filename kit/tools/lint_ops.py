@@ -6,6 +6,9 @@
     python3 kit/tools/lint_ops.py bash32       # macOS shell traps: unguarded "${arr[@]}" under bash 3.2 set -u,
                                                # "$(… wc -l)" compared as text (BSD wc pads with spaces)
     python3 kit/tools/lint_ops.py changelog    # changelog date headings and backlog-only entries
+    python3 kit/tools/lint_ops.py workflows    # every run: step of a job that can run on the self-hosted runner
+                                               # goes through kit/tools/lane.sh (quick, light or heavy), so the
+                                               # QA dashboard shows it and it queues with local runs
 
 Prints one line per finding and exits 1 if any are found.
 
@@ -28,6 +31,7 @@ DEFAULT_SHELL_DIRS = "tools kit/tools kit/ios"
 HEAVY_ALLOWLIST = {
     "kit/ios/xcodebuild.sh",
     "kit/ios/simctl.sh",
+    "kit/ios/select_xcode.sh",   # only xcodebuild -version / xcode-select; runs in a quick slot, no build
     "kit/tools/lane.sh",
     "kit/tools/lint_ops.py",
     "kit/tools/test_lint_ops.py",
@@ -143,6 +147,74 @@ def find_doc_files():
         path = repo_path(name)
         if os.path.isfile(path):
             yield path
+
+
+JOB_KEY = re.compile(r'^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$')
+RUN_KEY = re.compile(r'^(\s*)(?:-\s+)?run:\s*(.*)$')
+SELF_HOSTED = re.compile(r'self-hosted|KIT_MAC_RUNNER')
+
+
+def find_workflow_files():
+    """The repo's .github/workflows, plus dev-kit's own templates/*/.github/workflows."""
+    dirs = [repo_path(".github", "workflows")]
+    templates = repo_path("templates")
+    if os.path.isdir(templates):
+        dirs += [os.path.join(templates, t, ".github", "workflows") for t in sorted(os.listdir(templates))]
+    for d in dirs:
+        if os.path.isdir(d):
+            for name in sorted(os.listdir(d)):
+                if name.endswith((".yml", ".yaml")):
+                    yield os.path.join(d, name)
+
+
+def workflow_jobs(text):
+    """[(job, first line number, lines)] for each job under the top-level jobs: key."""
+    jobs, cur, in_jobs = [], None, False
+    for no, line in enumerate(text.splitlines(), 1):
+        if re.match(r'^\S', line):
+            in_jobs = line.rstrip().startswith("jobs:")
+            cur = None
+            continue
+        m = JOB_KEY.match(line) if in_jobs else None
+        if m:
+            cur = (m.group(1), no, [])
+            jobs.append(cur)
+        elif cur is not None:
+            cur[2].append((no, line))
+    return jobs
+
+
+def run_steps(lines):
+    """[(line number, script text)] for each run: in a job's lines (block scalars included)."""
+    steps = []
+    for i, (no, line) in enumerate(lines):
+        m = RUN_KEY.match(line)
+        if not m:
+            continue
+        indent, value = len(m.group(1)), m.group(2).strip()
+        body = [value]
+        if value[:1] in ("|", ">"):
+            for _, nxt in lines[i + 1:]:
+                if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= indent + (2 if line.lstrip().startswith("-") else 0):
+                    break
+                body.append(nxt)
+        steps.append((no, "\n".join(body)))
+    return steps
+
+
+def lint_workflows(paths=None):
+    """A job that can run on the self-hosted runner must run each step's work through lane.sh."""
+    findings = []
+    for path in (paths if paths is not None else find_workflow_files()):
+        for job, _, lines in workflow_jobs(read(path)):
+            runs_on = " ".join(l for _, l in lines if "runs-on:" in l)
+            if not SELF_HOSTED.search(runs_on):
+                continue
+            for no, body in run_steps(lines):
+                if "lane.sh" not in body:
+                    findings.append(f"{rel(path)}:{no}: job '{job}' can run on the self-hosted runner; "
+                                    "run this step through kit/tools/lane.sh quick|light|heavy")
+    return findings
 
 
 def lint_heavy(paths=None):
@@ -270,7 +342,7 @@ def lint_changelog(path=None):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Lint tools and docs for ops rules.")
-    parser.add_argument("check", nargs="?", default="all", choices=["all", "heavy", "bash32", "changelog"])
+    parser.add_argument("check", nargs="?", default="all", choices=["all", "heavy", "bash32", "changelog", "workflows"])
     args = parser.parse_args(argv)
     findings = []
     if args.check in ("all", "heavy"):
@@ -279,6 +351,8 @@ def main(argv):
         findings.extend(lint_bash32())
     if args.check in ("all", "changelog"):
         findings.extend(lint_changelog())
+    if args.check in ("all", "workflows"):
+        findings.extend(lint_workflows())
     for line in findings:
         print(line)
     if findings:

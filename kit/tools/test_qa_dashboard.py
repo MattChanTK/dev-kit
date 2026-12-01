@@ -272,6 +272,18 @@ def log_field():
     write_meta(me, "heavy", "running")
     return ok and status()["lanes"]["heavy"]["holders"][0]["log"] is None
 test("holder names its log file; no paths", log_field)
+
+
+def quick_rows():
+    parent = os.getppid()
+    write_meta(parent, "light", "running", command="long tests")
+    write_meta(me, "light", "running", command="gate", quick=True, started_at=time.time() - 1)
+    light = qd.lanes(LANES)["light"]
+    os.unlink(os.path.join(LANES, "meta", "%d.json" % parent))
+    write_meta(me, "heavy", "running")
+    return ([h["command"] for h in light["holders"]] == ["gate", "long tests"] and light["holders"][0]["quick"]
+            and not light["holders"][1]["quick"] and light["quick_slots"] == qd.quick_slot_count())
+test("quick (⚡) runs show in the light lane, on top", quick_rows)
 test("newest log is selected and its tail is scrubbed",
      lambda: (lambda l: l["selected"] == "new.log" and "line1" in l["tail"] and "sk-or" not in l["tail"]
               and "example.com" not in l["tail"])(status()["logs"]))
@@ -457,12 +469,17 @@ def lane_meta_lifecycle():
     hold.wait(timeout=10)
     wait.wait(timeout=10)
     gone_after = wait_file(lambda: metas(d) == {} or None)
-    return bool(held and held["state"] == "running" and held["lane"] == "heavy" and held["slot"] == "heavy"
-                and held["started_at"] and held["queued_at"] and "branch" in held and held["cwd"] == HERE
-                and sys.executable in held["command"] and waiting
-                and [h["pid"] for h in view["heavy"]["holders"]] == [hold.pid]
-                and [w["pid"] for w in view["heavy"]["waiters"]] == [wait.pid] and gone_after
-                and hold.returncode == 0 and wait.returncode == 0)
+    parts = {"holder meta": bool(held and held["state"] == "running" and held["lane"] == "heavy"
+                                 and held["slot"] == "heavy" and held["started_at"] and held["queued_at"]
+                                 and "branch" in held and os.path.realpath(held["cwd"]) == os.path.realpath(HERE) and sys.executable in held["command"]),
+             "waiter meta": bool(waiting),
+             "view holders": [h["pid"] for h in view["heavy"]["holders"]] == [hold.pid],
+             "view waiters": [w["pid"] for w in view["heavy"]["waiters"]] == [wait.pid],
+             "meta removed": bool(gone_after), "exit codes": hold.returncode == 0 and wait.returncode == 0}
+    bad = [k for k, v in parts.items() if not v]
+    if bad:   # say which part, so a failure on a busy runner can be traced
+        print("  lane lifecycle failed: %s (held=%r view=%r left=%r)" % (", ".join(bad), held, view["heavy"], metas(d)))
+    return not bad
 
 
 def lane_light_slot():

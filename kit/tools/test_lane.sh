@@ -271,4 +271,33 @@ for i in 1 2 3 4; do KIT_QA_LOG_DIR="$tmp/keep" KIT_LANE_LOG_KEEP=2 "$lane" ligh
 KIT_QA_LOG_DIR=/dev/null/x "$lane" light -- bash -c 'echo still' > "$tmp/s.txt" 2>&1
 grep -q still "$tmp/s.txt" && ok || fail "run failed without a log dir: $(cat "$tmp/s.txt")"
 
+# Quick lane: own slots (a full light lane doesn't block it), shown as light + quick, capped, first come first served.
+qd=$tmp/quick
+KIT_LANE_DIR=$qd KIT_LANE_LIGHT_SLOTS=1 "$lane" light -- bash -c 'echo busy; sleep 3' >"$tmp/qbusy.txt" 2>&1 &
+qb=$!
+wait_for "$tmp/qbusy.txt" busy 3 || fail "light holder for quick test did not start"
+KIT_LANE_DIR=$qd KIT_LANE_LIGHT_SLOTS=1 "$lane" quick -- bash -c 'cat "$KIT_LANE_DIR"/meta/$PPID.json' >"$tmp/qm.txt" 2>&1
+if grep -q '"lane": "light"' "$tmp/qm.txt" && grep -q '"quick": true' "$tmp/qm.txt" && grep -q '"slot": "quick-' "$tmp/qm.txt" \
+    && ! grep -q "waiting" "$tmp/qm.txt"; then ok; else fail "quick run waited on light or bad meta: $(cat "$tmp/qm.txt")"; fi
+kill $qb 2>/dev/null || true; wait $qb 2>/dev/null || true
+start=$(date +%s)
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_MAX_S=1 "$lane" quick -- bash -c 'sleep 20 & echo $! > "$0"; wait' "$tmp/qchild" >"$tmp/qcap.txt" 2>&1 && code=0 || code=$?
+took=$(( $(date +%s) - start ))
+if [ "$code" = 124 ] && [ "$took" -lt 8 ] && grep -q "went over 1s" "$tmp/qcap.txt"; then ok; else fail "quick cap: code $code after ${took}s: $(cat "$tmp/qcap.txt")"; fi
+sleep 0.3
+# Alive = exists and not a zombie (some containers' init never reaps).
+st=$(ps -o stat= -p "$(cat "$tmp/qchild" 2>/dev/null || echo 999999)" 2>/dev/null | tr -d ' ' || true)
+case "$st" in ""|Z*) ok ;; *) fail "quick cap left a child running ($st)" ;; esac
+: > "$tmp/qorder.txt"
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_SLOTS=1 "$lane" quick -- bash -c 'echo hold; sleep 1.5' >"$tmp/qhold.txt" 2>&1 &
+qh=$!
+wait_for "$tmp/qhold.txt" hold 3 || fail "quick holder did not start"
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_SLOTS=1 "$lane" quick -- bash -c 'echo A >> "$0"; sleep 0.3' "$tmp/qorder.txt" >"$tmp/qa.txt" 2>&1 &
+qa=$!
+wait_for "$tmp/qa.txt" "waiting for quick lane" 3 || fail "first quick waiter did not wait"
+KIT_LANE_DIR=$qd KIT_LANE_QUICK_SLOTS=1 "$lane" quick -- bash -c 'echo B >> "$0"' "$tmp/qorder.txt" >/dev/null 2>&1 &
+qbb=$!
+wait $qh $qa $qbb
+[ "$(tr -d '\n' < "$tmp/qorder.txt")" = AB ] && ok || fail "quick waiters out of order: $(cat "$tmp/qorder.txt")"
+
 [ $fails -eq 0 ] && echo "PASS $checks lane checks" || { echo "FAIL $fails of $checks lane checks"; exit 1; }

@@ -336,10 +336,15 @@ def light_slot_count(ldir):
     return max(n, 3)
 
 
+def quick_slot_count():
+    raw = os.environ.get("KIT_LANE_QUICK_SLOTS")
+    return int(raw) if raw and raw.isdigit() and int(raw) > 0 else 10
+
+
 def lanes(ldir, now=None):
     now = now or time.time()
     out = {"heavy": {"slots": 1, "holders": [], "waiters": []},
-           "light": {"slots": light_slot_count(ldir), "holders": [], "waiters": []}}
+           "light": {"slots": light_slot_count(ldir), "quick_slots": quick_slot_count(), "holders": [], "waiters": []}}
     mdir = os.path.join(ldir, "meta")
     try:
         names = sorted(f for f in os.listdir(mdir) if f.endswith(".json") and not f.startswith("."))
@@ -360,7 +365,7 @@ def lanes(ldir, now=None):
         cwd = rec.get("cwd") or ""
         row = {"pid": rec.get("pid"), "command": scrub(str(rec.get("command") or "")), "cwd": cwd,
                "clone": os.path.basename(cwd.rstrip("/")) or cwd, "branch": rec.get("branch"), "slot": rec.get("slot"),
-               "by": scrub(str(rec.get("by") or "")) or None,
+               "by": scrub(str(rec.get("by") or "")) or None, "quick": rec.get("quick") is True,
                "log": rec.get("log") if isinstance(rec.get("log"), str) and rec["log"] == os.path.basename(rec["log"]) else None,
                "by_url": rec.get("by_url") if str(rec.get("by_url") or "").startswith("https://github.com/") else None}
         if rec.get("state") == "running" and started:
@@ -370,8 +375,8 @@ def lanes(ldir, now=None):
             row["waiting_s"] = round(now - queued, 1)
             out[rec["lane"]]["waiters"].append(row)
     for lane in out.values():
-        lane["holders"].sort(key=lambda r: -r["elapsed_s"])
-        lane["waiters"].sort(key=lambda r: -r["waiting_s"])
+        lane["holders"].sort(key=lambda r: (not r["quick"], -r["elapsed_s"]))   # quick (⚡) rows on top
+        lane["waiters"].sort(key=lambda r: (not r["quick"], -r["waiting_s"]))
     return out
 
 
@@ -786,10 +791,11 @@ function pick(r,h){if(!h.log)return;r.classList.add("pick");if(h.log===chosen)r.
   r.addEventListener("click",()=>{chosen=h.log;pinned=true;tick();$("logsel").scrollIntoView({behavior:"smooth",block:"start"});});}
 function lane(box, l){
   box.replaceChildren();
-  const used=l.holders.length;
-  box.append(el("div","",`${used}/${l.slots} busy · ${l.waiters.length} waiting`));
-  for(const h of l.holders){const r=el("div","row");pick(r,h);by(r,h);r.append(el("div","cmd",h.command));r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
-  for(const w of l.waiters){const r=el("div","row");pick(r,w);by(r,w);r.append(el("div","cmd",w.command));r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
+  const q=l.holders.filter(h=>h.quick).length,used=l.holders.length-q;
+  box.append(el("div","",`${used}/${l.slots} busy${q?` · ⚡ ${q} quick`:""} · ${l.waiters.length} waiting`));
+  const cmd=h=>(h.quick?"⚡ ":"")+h.command;
+  for(const h of l.holders){const r=el("div","row");pick(r,h);by(r,h);r.append(el("div","cmd",cmd(h)));r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
+  for(const w of l.waiters){const r=el("div","row");pick(r,w);by(r,w);r.append(el("div","cmd",cmd(w)));r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
 }
 function health(box,h){
   box.replaceChildren();
@@ -827,7 +833,7 @@ async function tick(){
     const r=await fetch("/api/status"+(pinned&&chosen?"?log="+encodeURIComponent(chosen):""),{credentials:"same-origin",cache:"no-store"});
     if(r.status===401){$("stale").textContent="token needed: open the bookmark URL";$("stale").className="bad";return;}
     const s=await r.json();
-    lane($("heavy"),s.lanes.heavy);lane($("light"),s.lanes.light);$("lightdesc").textContent=`Up to ${s.lanes.light.slots} runs at once: tests and quick checks.`;health($("health"),s.health);prs($("prs"),s.prs);logs(s.logs);
+    lane($("heavy"),s.lanes.heavy);lane($("light"),s.lanes.light);$("lightdesc").textContent=`Up to ${s.lanes.light.slots} runs at once: tests and checks. ⚡ quick jobs (under 30 s) have ${s.lanes.light.quick_slots} slots of their own.`;health($("health"),s.health);prs($("prs"),s.prs);logs(s.logs);
     $("stale").textContent=`${s.host} · ${new Date(s.generated_at*1000).toLocaleTimeString()}`;$("stale").className="dim";
   }catch(e){$("stale").textContent="offline (retrying)";$("stale").className="bad";}
 }
