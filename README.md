@@ -55,7 +55,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/ios/xcodebuild.sh`, `simctl.sh` | lane-guarded wrappers |
 | `kit/ios/ship.sh` | build, install, open on the iPhone |
 | `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `run-swift-checks` label gate |
-| `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta (`--wait-for-review-slot` polls when another build is already in review; never withdraws it) |
+| `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; set What to Test (`--lint` checks the text with no network); send to beta (`--wait-for-review-slot` polls when another build is already in review; refuses missing or invalid What to Test; never withdraws a build) |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
 | `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), AGENTS.md iOS section, new-testers text |
 

@@ -7,7 +7,9 @@
 
 Waits for Apple to finish processing the build (up to 30 minutes), adds it to every external beta group, and submits
 it for Apple's beta review (a new version needs one; Apple then releases it to the groups by itself). Internal testers
-get builds without this. Uses the same key as kit/ios/pull_testflight_feedback.py. It's what testers get: ask the user first.
+get builds without this. Refuses to submit if the build's en-US What to Test is missing or fails the lint in
+kit/ios/testflight_notes.py. It never withdraws or cancels a build. Uses the same key as kit/ios/pull_testflight_feedback.py.
+It's what testers get: ask the user first.
 
 --wait-for-review-slot is opt-in. If App Store Connect returns 422 ANOTHER_BUILD_IN_REVIEW, it polls until that
 slot is free, then submits this build. It never withdraws or cancels the other build. Default is to fail at once,
@@ -46,6 +48,27 @@ def review_request(build_id):
 def another_build_in_review(code, body):
     """True when App Store Connect refuses because a different build is already in beta review."""
     return int(code) == 422 and ANOTHER_BUILD in (body or "").upper()
+
+
+def en_us_whats_new(localizations):
+    """en-US What to Test text from a betaBuildLocalizations list, or None if missing or blank."""
+    for item in (localizations or {}).get("data") or []:
+        attrs = item.get("attributes") or {}
+        if attrs.get("locale") == notes.LOCALE:
+            text = attrs.get("whatsNew")
+            if text is None or not str(text).strip():
+                return None
+            return text
+    return None
+
+
+def require_whats_new(text, forbid=None):
+    """Stop if What to Test is missing or fails lint. Never withdraws a build."""
+    if text is None or not str(text).strip():
+        sys.exit("What to Test is missing for this build; set it with kit/ios/testflight_notes.py first. Nothing was withdrawn.")
+    problems = notes.lint_what_to_test(text, forbid)
+    if problems:
+        sys.exit("What to Test failed lint: " + "; ".join(problems) + ". Nothing was withdrawn.")
 
 
 def submit_review(post, wait, interval, timeout, sleeper=time.sleep, clock=time.time):
@@ -126,6 +149,8 @@ def main(argv):
             sys.exit(f"Build {number} is still {state or 'not listed'}; try again later")
         time.sleep(POLL_SECONDS)
     build_id = builds[0]["id"]
+    localizations = asc.get(f"/v1/builds/{build_id}/betaBuildLocalizations", auth())
+    require_whats_new(en_us_whats_new(localizations), notes.forbid_words())
     groups = external_groups(asc.get(f"/v1/apps/{app_id}/betaGroups?limit=50", auth()))
     if not groups:
         sys.exit("No external beta group on App Store Connect")

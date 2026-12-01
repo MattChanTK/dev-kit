@@ -97,7 +97,52 @@ def test_review_path_is_post_only():
 test("wait flag retries then submits", test_wait_then_submit)
 test("without the flag, 422 fails at once", test_no_wait_exits)
 test("timeout does not withdraw the other build", test_timeout_does_not_withdraw)
+
 test("review request never deletes or cancels", test_review_path_is_post_only)
+
+GOOD_NOTES = "What's new in this beta\n- A change testers can try.\n\nGetting started: open the app and try it."
+
+
+def loc(text, locale="en-US"):
+    return {"data": [{"attributes": {"locale": locale, "whatsNew": text}}]}
+
+
+test("en-US What to Test is read from localizations",
+     lambda: beta.en_us_whats_new(loc(GOOD_NOTES)) == GOOD_NOTES)
+test("missing en-US What to Test is None",
+     lambda: beta.en_us_whats_new(loc(GOOD_NOTES, "fr-FR")) is None)
+test("blank en-US What to Test is None",
+     lambda: beta.en_us_whats_new(loc("   ")) is None)
+test("empty localizations are None", lambda: beta.en_us_whats_new({"data": []}) is None)
+
+
+def require_ok():
+    beta.require_whats_new(GOOD_NOTES, [])
+    return True
+
+
+def require_missing():
+    try:
+        beta.require_whats_new(None, [])
+    except SystemExit as error:
+        text = str(error)
+        return "missing" in text.lower() and "withdrawn" in text and "cancel" not in text.lower()
+    return False
+
+
+def require_dirty():
+    try:
+        beta.require_whats_new(GOOD_NOTES + " d18f988", [])
+    except SystemExit as error:
+        text = str(error)
+        return "failed lint" in text and "withdrawn" in text and "cancel" not in text.lower()
+    return False
+
+
+test("good What to Test allows a submit to proceed", require_ok)
+test("mocked submit with missing notes fails and does not withdraw", require_missing)
+test("mocked submit with dirty notes fails and does not withdraw", require_dirty)
+
 
 print(f"FAILED {failures} of {count} tool checks" if failures else f"PASS {count} tool checks")
 raise SystemExit(1 if failures else 0)

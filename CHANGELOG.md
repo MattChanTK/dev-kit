@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 (2026-12-01)
+- `kit/ios/testflight_notes.py` lints the composed What to Test text (the text file plus `docs/testflight_new_testers.txt`) before it writes to App Store Connect. The text must have a "What's new in this beta" heading, at least one `- ` or `• ` bullet, and a "Getting started" line. It must not contain `#12`, `PR 12`, ticket ids like `ABC-123`, or SHA-like hex tokens. Apple's 4000-character limit is unchanged.
+- `python3 kit/ios/testflight_notes.py --lint <file>` composes and lints only. It prints the character count and PASS or FAIL, and does not talk to App Store Connect.
+- Optional `KIT_WHAT_TO_TEST_FORBID` in kit.env is a comma-separated list of extra words the lint rejects.
+- `kit/ios/testflight_beta.py` refuses to submit for external review if the build's en-US What to Test is missing or fails that lint. It never withdraws a build.
+- Upgrade: `kit/tools/kit.sh update v1.1.0`. After you bump, write What to Test in the heading-plus-bullets form (the getting-started footer still appends as before) and run `--lint` before a beta submit.
+
+
 ## v1.0.0 (2026-12-01)
 - Agent rules in one file any agent reads. `templates/core/CLAUDE.md` is now `templates/core/AGENTS.md` (and `templates/ios/AGENTS.ios.md`). `CLAUDE.md` is a symlink to AGENTS.md for Claude Code. New `templates/core/.gemini/settings.json` points Gemini CLI at AGENTS.md. Antigravity, Codex and Cursor read AGENTS.md directly. No GEMINI.md: Antigravity loads AGENTS.md and GEMINI.md both (rules stack), so a second copy or link would put the rules in the prompt twice.
 - New `kit/tools/agent_rules.sh [repo]`: moves an existing CLAUDE.md to AGENTS.md (`git mv` when tracked) and links CLAUDE.md to it. Never deletes rules: a real CLAUDE.md next to AGENTS.md, or any GEMINI.md, is left alone with a note to merge it. `--check` only reports. `install.sh` runs it; `check.sh` runs `--check` in any repo with AGENTS.md or CLAUDE.md, so a project fails its check until it has moved.
