@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 (2026-12-01)
+- Agent rules in one file any agent reads. `templates/core/CLAUDE.md` is now `templates/core/AGENTS.md` (and `templates/ios/AGENTS.ios.md`). `CLAUDE.md` is a symlink to AGENTS.md for Claude Code. New `templates/core/.gemini/settings.json` points Gemini CLI at AGENTS.md. Antigravity, Codex and Cursor read AGENTS.md directly. No GEMINI.md: Antigravity loads AGENTS.md and GEMINI.md both (rules stack), so a second copy or link would put the rules in the prompt twice.
+- New `kit/tools/agent_rules.sh [repo]`: moves an existing CLAUDE.md to AGENTS.md (`git mv` when tracked) and links CLAUDE.md to it. Never deletes rules: a real CLAUDE.md next to AGENTS.md, or any GEMINI.md, is left alone with a note to merge it. `--check` only reports. `install.sh` runs it; `check.sh` runs `--check` in any repo with AGENTS.md or CLAUDE.md, so a project fails its check until it has moved.
+- `lint_ops.py` checks AGENTS.md (and CLAUDE.md once when it is a link).
+- `KIT_SECRET_ENV_FILES` (kit.env, default `.env.local`): the git-ignored env files whose values the secret scan blocks, the QA dashboard scrubs, `kit.sh contribute` scans with, and tools copy into new worktrees. A project that keeps keys in `.env` sets `KIT_SECRET_ENV_FILES=".env.local .env"`. Only `.env.local` is still sourced into the tools' environment.
+- Major version: every project must act (move its rules file) when it upgrades.
+- Upgrade: `kit/tools/kit.sh update v1.0.0`, then `kit/tools/agent_rules.sh` (moves CLAUDE.md to AGENTS.md, adds the link; merge and delete any GEMINI.md it names), copy `templates/core/.gemini/settings.json` if you use Gemini CLI, replace the old "CLAUDE.md" wording in your AGENTS.md intro with the template's line, set `KIT_SECRET_ENV_FILES` if your keys live in `.env`, run `kit/tools/check.sh`, commit.
+
 ## v0.7.5 (2026-12-01)
 - `kit/tools/lane.sh quick -- cmd`: quick jobs (a few seconds: CI gates, status checks) get their own slots (`KIT_LANE_QUICK_SLOTS`, default 10). A full light lane never blocks them. First come, first served among quick jobs. A quick run over `KIT_LANE_QUICK_MAX_S` (default 30) is stopped with its whole process group and exits 124.
 - QA dashboard: quick runs show in the Light lane, on top, marked ⚡. The lane line counts them apart from the light slots.

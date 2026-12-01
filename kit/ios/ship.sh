@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the app, installs it on the iPhone and opens it (device, team and bundle from CLAUDE.local.md).
-# Prints one line, or the build errors. Ask the user before running it (CLAUDE.md).
+# Prints one line, or the build errors. Ask the user before running it (AGENTS.md).
 #   kit/ios/ship.sh            build, install, launch
 #   kit/ios/ship.sh --build    build only
 set -uo pipefail
