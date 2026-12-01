@@ -15,6 +15,8 @@ unset KIT_LANE_RANK
 unset KIT_LANE_FD
 export KIT_LANE_DIR="$tmp/lanes"
 export KIT_LANE_LIGHT_SLOTS=3
+export KIT_QA_LOG_DIR="$tmp/logs"
+unset KIT_LANE_LOG
 
 ok() { checks=$((checks + 1)); }
 fail() { checks=$((checks + 1)); echo "FAIL $1"; fails=$((fails + 1)); }
@@ -238,5 +240,32 @@ if printf '%s\n' "$caught" | grep -q 'tools/rogue.sh'; then
 else
     fail "lint did not catch a script with no lane: '$caught'"
 fi
+
+# Logs: output still reaches the caller (stdout and stderr apart) and is copied to lane-*.log, named in the meta file.
+"$lane" light -- bash -c 'echo to-out; echo to-err >&2; sleep 0.5' >"$tmp/o.txt" 2>"$tmp/e.txt" &
+lp=$!
+sleep 0.3
+meta_log=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("log",""))' "$tmp/lanes/meta/$lp.json" 2>/dev/null || true)
+wait $lp
+lf=$tmp/logs/$meta_log
+if [ "$(cat "$tmp/o.txt")" = to-out ] && [ "$(cat "$tmp/e.txt")" = to-err ]; then ok; else fail "lane output not passed through: $(cat "$tmp/o.txt" "$tmp/e.txt")"; fi
+if [ -n "$meta_log" ] && grep -q to-out "$lf" && grep -q to-err "$lf"; then ok; else fail "lane run not logged: '$lf'"; fi
+case "$meta_log" in lane-*-bash.log) ok ;; *) fail "meta log is '$meta_log'" ;; esac
+"$lane" light -- bash -c 'exit 7' >/dev/null 2>&1 && code=0 || code=$?
+[ "$code" = 7 ] && ok || fail "logged run lost exit code ($code)"
+# KIT_LANE_LOG set (qa.sh): recorded, no new file.
+before=$(ls "$tmp"/logs | wc -l)
+KIT_LANE_LOG="$tmp/logs/qa-x.log" "$lane" light -- bash -c 'cat "$KIT_LANE_DIR"/meta/*.json' > "$tmp/m.txt"
+if grep -q '"log": "qa-x.log"' "$tmp/m.txt" && [ "$(ls "$tmp"/logs | wc -l)" = "$before" ]; then ok; else fail "KIT_LANE_LOG not reused: $(cat "$tmp/m.txt")"; fi
+# Nested run inside a logged run records the parent's log.
+before=$(ls "$tmp"/logs | wc -l)
+"$lane" light -- "$lane" heavy -- true
+[ "$(ls "$tmp"/logs | wc -l)" = $((before + 1)) ] && ok || fail "nested run made its own log: $(ls "$tmp/logs")"
+# Keep only KIT_LANE_LOG_KEEP lane logs.
+for i in 1 2 3 4; do KIT_LANE_LOG_KEEP=2 "$lane" light -- true; done
+[ "$(ls "$tmp"/logs/lane-*.log | wc -l)" -le 2 ] && ok || fail "lane logs not pruned: $(ls "$tmp/logs")"
+# No writable log dir: the run still works.
+KIT_QA_LOG_DIR=/dev/null/x "$lane" light -- bash -c 'echo still' > "$tmp/s.txt" 2>&1
+grep -q still "$tmp/s.txt" && ok || fail "run failed without a log dir: $(cat "$tmp/s.txt")"
 
 [ $fails -eq 0 ] && echo "PASS $checks lane checks" || { echo "FAIL $fails of $checks lane checks"; exit 1; }
