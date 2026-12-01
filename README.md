@@ -67,7 +67,7 @@ One machine shared by parallel sessions and CI. Lanes and the runner push guard 
 | `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `run-swift-checks` label gate |
 | `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; set What to Test (`--lint` reports the recommended template, no network); send to beta (`--wait-for-review-slot` polls when another build is already in review; refuses a missing What to Test; optional `KIT_WHAT_TO_TEST_LINT=1` enforces the recommended template; never withdraws a build) |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
-| `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), AGENTS.md iOS section, new-testers text |
+| `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), AGENTS.md iOS section, new-testers text, `kit.env.ios.example` (optional What to Test lint lines to append to the project's one `kit.env`) |
 
 ## Self-hosted Mac runner (optional; macOS host, private repos only)
 Off by default: CI runs on GitHub-hosted Linux. Setup, guards and the never-on-a-public-repo rule: [guide: CI](docs/guide/ci.md).

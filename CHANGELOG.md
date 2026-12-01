@@ -2,9 +2,9 @@
 
 ## v1.3.0 (2026-12-01)
 - TestFlight What to Test is each app's own text. `kit/ios/testflight_beta.py` refuses an external submit only when the build's en-US What to Test is missing or blank. Apple's 4000-character cap is unchanged. The getting-started footer still appends as before.
-- A recommended heading-plus-bullets template is in `templates/ios/AGENTS.ios.md`. Set `KIT_WHAT_TO_TEST_LINT=1` in kit.env to enforce it (heading, bullets, Getting started line; no PR numbers, ticket ids, or SHA-like tokens). Optional `KIT_WHAT_TO_TEST_FORBID` is a comma list of extra forbidden words, used only when that lint is on.
+- A recommended heading-plus-bullets template is in `templates/ios/AGENTS.ios.md`. Set `KIT_WHAT_TO_TEST_LINT=1` in kit.env to enforce it (heading, bullets, Getting started line; no PR numbers, ticket ids, or SHA-like tokens). Optional `KIT_WHAT_TO_TEST_FORBID` is a comma list of extra forbidden words, used only when that lint is on. Example lines: `templates/ios/kit.env.ios.example`. A project has one `kit.env`; append those lines to opt in. A new `--ios` install copies the example next to `kit.env`.
 - `python3 kit/ios/testflight_notes.py --lint <file>` prints the character count and the recommended-template result, with no network. It exits nonzero only when the lint is enabled.
-- Upgrade: `kit/tools/kit.sh update v1.3.0`. Nothing required. Set `KIT_WHAT_TO_TEST_LINT=1` if you want the recommended rules enforced.
+- Upgrade: `kit/tools/kit.sh update v1.3.0`. Nothing required. To enforce the recommended rules, append the lines from `templates/ios/kit.env.ios.example` to kit.env and set `KIT_WHAT_TO_TEST_LINT=1`.
 
 ## v1.2.0 (2026-12-01)
 - `kit/ios/check_layouts.sh` session mode (`KIT_LAYOUT_SESSION=1`): one app launch per phone; the script waits for the app's ready file (`KIT_LAYOUT_READY_TIMEOUT`, 300 s; one relaunch, then `app never ready`), then sends each shot through `Documents/kit-layout-command.json` (`token`, `state`, `orientation`, `args`) and waits for the ack (`KIT_LAYOUT_STEP_TIMEOUT`, 20 s) and a settled dump (`layout_rules.py --probe`). Much faster than a launch per shot. Protocol in `templates/ios/LayoutDump.swift`'s header.
