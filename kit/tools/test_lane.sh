@@ -258,12 +258,12 @@ before=$(ls "$tmp"/logs | wc -l)
 KIT_LANE_LOG="$tmp/logs/qa-x.log" "$lane" light -- bash -c 'cat "$KIT_LANE_DIR"/meta/*.json' > "$tmp/m.txt"
 if grep -q '"log": "qa-x.log"' "$tmp/m.txt" && [ "$(ls "$tmp"/logs | wc -l)" = "$before" ]; then ok; else fail "KIT_LANE_LOG not reused: $(cat "$tmp/m.txt")"; fi
 # Nested run inside a logged run records the parent's log.
-before=$(ls "$tmp"/logs | wc -l)
-"$lane" light -- "$lane" heavy -- true
-[ "$(ls "$tmp"/logs | wc -l)" = $((before + 1)) ] && ok || fail "nested run made its own log: $(ls "$tmp/logs")"
+# (own log dirs: earlier background runs above may still add files to $tmp/logs)
+KIT_QA_LOG_DIR="$tmp/nested" "$lane" light -- "$lane" heavy -- true
+[ "$(ls "$tmp/nested" | wc -l)" = 1 ] && ok || fail "nested run made its own log: $(ls "$tmp/nested")"
 # Keep only KIT_LANE_LOG_KEEP lane logs.
-for i in 1 2 3 4; do KIT_LANE_LOG_KEEP=2 "$lane" light -- true; done
-[ "$(ls "$tmp"/logs/lane-*.log | wc -l)" -le 2 ] && ok || fail "lane logs not pruned: $(ls "$tmp/logs")"
+for i in 1 2 3 4; do KIT_QA_LOG_DIR="$tmp/keep" KIT_LANE_LOG_KEEP=2 "$lane" light -- true; done
+[ "$(ls "$tmp"/keep/lane-*.log | wc -l)" = 2 ] && ok || fail "lane logs not pruned: $(ls "$tmp/keep")"
 # No writable log dir: the run still works.
 KIT_QA_LOG_DIR=/dev/null/x "$lane" light -- bash -c 'echo still' > "$tmp/s.txt" 2>&1
 grep -q still "$tmp/s.txt" && ok || fail "run failed without a log dir: $(cat "$tmp/s.txt")"
