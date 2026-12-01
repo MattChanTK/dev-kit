@@ -5,7 +5,8 @@
 git clone https://github.com/MattChanTK/dev-kit && cd dev-kit
 git checkout vX.Y.Z                 # always a release tag
 ./install.sh ../my-repo             # core only
-./install.sh ../my-repo --ios       # core + iOS add-on 📱
+./install.sh ../my-repo --ops       # core + ops add-on (QA dashboard)
+./install.sh ../my-repo --ios       # core + ops + iOS add-on 📱
 ```
 `install.sh` copies `kit/`, writes the tag to `kit/VERSION`, and adds starter files only where missing (it never overwrites). It commits nothing. It puts the agent rules in `AGENTS.md` (moving an existing `CLAUDE.md` there) and makes `CLAUDE.md` a symlink to it, so every agent reads one copy. Then fill the `{{...}}` placeholders in `AGENTS.md` and `kit.env`, run `kit/tools/check.sh`, and commit.
 
@@ -16,7 +17,7 @@ kit/tools/kit.sh update v0.7.5      # or no tag = latest
 kit/tools/check.sh
 # commit kit/ on its own
 ```
-`update` prints the CHANGELOG entries between the two tags. It refuses if `kit/` has local edits (contribute them first, or `--force` to drop them). It keeps `kit/ios/` only where it already exists.
+`update` prints the CHANGELOG entries between the two tags. It refuses if `kit/` has local edits (contribute them first, or `--force` to drop them). It keeps `kit/ios/` and `kit/ops/` only where they already exist (`kit/ops/` is also added to kits from before v1.1.0); `--no-ops` leaves ops out.
 
 ## Contribute (a kit fix found in a project)
 Fix it in the project's `kit/`, test it there, then:

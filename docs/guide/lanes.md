@@ -40,7 +40,7 @@ flowchart TB
 
 Waiting runs print a notice every few seconds and are listed as waiters on the dashboard.
 
-**Lane enforcement.** `python3 kit/tools/lint_ops.py workflows` fails if any `run:` step of a job that can run on the self-hosted runner is not wrapped in `lane.sh`. For iOS projects 📱, `lint_ops.py` also flags raw `xcodebuild`, `simctl` or `check_layouts.sh` calls outside the lane-guarded wrappers (`kit/ios/xcodebuild.sh`, `kit/ios/simctl.sh`).
+**Lane enforcement.** `python3 kit/tools/lint_repo.py workflows` fails if any `run:` step of a job that can run on the self-hosted runner is not wrapped in `lane.sh`. For iOS projects 📱, `lint_repo.py` also flags raw `xcodebuild`, `simctl` or `check_layouts.sh` calls outside the lane-guarded wrappers (`kit/ios/xcodebuild.sh`, `kit/ios/simctl.sh`).
 
 ---
 [Guide index](README.md)

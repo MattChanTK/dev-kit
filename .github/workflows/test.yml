@@ -25,6 +25,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: touch CLAUDE.local.md && kit/tools/check.sh
+      - run: python3 -I tests/test_workflow_templates.py   # dev-kit only: the workflow templates projects copy
   release:
     needs: tests
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

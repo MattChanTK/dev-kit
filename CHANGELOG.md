@@ -1,13 +1,28 @@
 # Changelog
 
+## v1.1.2 (2026-12-01)
+- `kit/tools/qa.sh release NAME` (and the `qa.sh NAME` shortcut): refuses a dirty tree (uncommitted or untracked files) with NO-GO before taking a lane, and stops at the first failed step (the rest print `skip:`). Before, it ran every step, so a failed test still ran a long layout check. `--print-plan` says so. Tests in `kit/tools/test_qa.sh`.
+- Upgrade: `kit/tools/kit.sh update v1.1.2`. Nothing else; order `KIT_QA_RELEASE_<NAME>` cheap steps first.
+
+## v1.1.1 (2026-12-01)
+- The check that dev-kit's workflow templates (`templates/*/.github/workflows/`) run every Mac step in a lane moved out of `kit/tools/test_lint_repo.py` into `tests/test_workflow_templates.py`, outside `kit/`, so it is never copied into projects. dev-kit's `test.yml` runs it. Before, it ran in any repo with a `templates/` folder and failed a project that keeps app content there.
+- `kit/tools/check.sh` always runs `lint_repo.py workflows` (this repo's own Mac CI steps in a lane; nothing to check without `.github/workflows`). Before, a project ran it only if it added it to `KIT_CHECKS`.
+- `kit/ios/mac_pass.sh`: optional reuse hooks in kit.env, so a project with its own pass stamps can drop its fork. `KIT_MAC_PASS_REUSE_TESTS` (exit 0: tests already passed on this tree; its one line is shown), `KIT_MAC_PASS_REUSE_DEBUG` (exit 0: Debug build already passed), `KIT_MAC_PASS_AFTER_DEBUG` (runs after a Debug build passes here). Unset = same as before. New test `kit/ios/test_mac_pass.sh` (in `check.sh`): dirty tree refused, note pushed, failing tests stop it, each hook.
+- Upgrade: `kit/tools/kit.sh update v1.1.1`, `kit/tools/check.sh`: if it now fails `lint_repo`, wrap the named Mac CI steps in `kit/tools/lane.sh` (see v0.7.5). Optional: set the `KIT_MAC_PASS_*` hooks.
+
 ## v1.1.0 (2026-12-01)
-- `kit/ios/testflight_notes.py` lints the composed What to Test text (the text file plus `docs/testflight_new_testers.txt`) before it writes to App Store Connect. The text must have a "What's new in this beta" heading, at least one `- ` or `• ` bullet, and a "Getting started" line. It must not contain `#12`, `PR 12`, ticket ids like `ABC-123`, or SHA-like hex tokens. Apple's 4000-character limit is unchanged.
-- `python3 kit/ios/testflight_notes.py --lint <file>` composes and lints only. It prints the character count and PASS or FAIL, and does not talk to App Store Connect.
-- Optional `KIT_WHAT_TO_TEST_FORBID` in kit.env is a comma-separated list of extra words the lint rejects.
-- `kit/ios/testflight_beta.py` refuses to submit for external review if the build's en-US What to Test is missing or fails that lint. It never withdraws a build.
-- Upgrade: `kit/tools/kit.sh update v1.1.0`. After you bump, write What to Test in the heading-plus-bullets form (the getting-started footer still appends as before) and run `--lint` before a beta submit.
+- New **ops add-on** `kit/ops/` (one machine shared by sessions and CI), out of core: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`) and the self-hosted runner tool, renamed `setup_mac_runner.sh` (register, enable, remove, audit), with their tests. `templates/daily/` is now `templates/ops/`. About 1,800 lines out of core.
+- Core keeps lanes, the `lint_ops` lane check and the push guard: new `kit/tools/runner_guard.sh` (what `mac_runner.sh check-here` did; `push.sh` calls it; tested in core).
+- `./install.sh <repo> --ops` adds it; `--ios` implies it. `kit.sh update` keeps `kit/ops/` where it is and adds it to kits from before v1.1.0 (dashboard in `kit/tools/`). `kit.sh update [tag] --no-ops` leaves it out (also on the same tag: removes it). Several projects on one machine need it in only one: the dashboard shows every kit repo. `status`/`contribute` treat a missing `kit/ops/` like a missing `kit/ios/`.
+- Renamed: `kit/tools/lint_ops.py` → `kit/tools/lint_repo.py` ("ops" now names the add-on; the linter is core). `test_lint_ops.py` → `test_lint_repo.py`.
+- Stubs at `kit/tools/qa_dashboard.py`, `dashboard_url.sh`, `mac_runner.sh` and `lint_ops.py` run the new ones (a LaunchAgent installed from the old path keeps working). They go in v1.2.0.
+- Upgrade: `kit/tools/kit.sh update v1.1.0` (add `--no-ops` if this project doesn't run the dashboard or manage runners), `kit/tools/check.sh`. Replace `kit/tools/qa_dashboard.py`, `dashboard_url.sh` with `kit/ops/...`, `kit/tools/mac_runner.sh` with `kit/ops/setup_mac_runner.sh`, and `lint_ops.py` with `lint_repo.py` in your kit.env (`KIT_CHECKS`), AGENTS.md, docs and workflow comments. On the dashboard machine run `python3 kit/ops/qa_dashboard.py --install-launchagent` once.
 
-
+## v1.0.1 (2026-12-01)
+- `kit/tools/check.sh` runs the kit's self-tests only when `kit/` changed: a kit bump or kit edit on this branch (diff against the merge base with `origin/KIT_MAIN_BRANCH`), uncommitted or untracked kit files, or no base to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS; this saves ~25 s per check in every project. Decision in new `kit/tools/kit_selftest.sh` (tested). `KIT_SELFTEST=1` forces, `KIT_SELFTEST=0` skips. Inside dev-kit they always run.
+- `kit/tools/test_protected_checkout.sh` now runs in `check.sh` (it was never run). `test_lane.sh`'s lane allowlist loses 16 names of scripts that are not in `kit/tools` (one project's own tools, never scanned).
+- Docs: `docs/DAILY_BOT.md` folded into `docs/guide/daily-bot.md`; README's Mac runner setup moved to `docs/guide/ci.md`.
+- Upgrade: `kit/tools/kit.sh update v1.0.1`, `kit/tools/check.sh` (runs the kit tests once, since kit/ changed). Nothing else to do.
 ## v1.0.0 (2026-12-01)
 - Agent rules in one file any agent reads. `templates/core/CLAUDE.md` is now `templates/core/AGENTS.md` (and `templates/ios/AGENTS.ios.md`). `CLAUDE.md` is a symlink to AGENTS.md for Claude Code. New `templates/core/.gemini/settings.json` points Gemini CLI at AGENTS.md. Antigravity, Codex and Cursor read AGENTS.md directly. No GEMINI.md: Antigravity loads AGENTS.md and GEMINI.md both (rules stack), so a second copy or link would put the rules in the prompt twice.
 - New `kit/tools/agent_rules.sh [repo]`: moves an existing CLAUDE.md to AGENTS.md (`git mv` when tracked) and links CLAUDE.md to it. Never deletes rules: a real CLAUDE.md next to AGENTS.md, or any GEMINI.md, is left alone with a note to merge it. `--check` only reports. `install.sh` runs it; `check.sh` runs `--check` in any repo with AGENTS.md or CLAUDE.md, so a project fails its check until it has moved.

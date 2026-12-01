@@ -63,12 +63,12 @@ flowchart TB
         c2["worktree.sh"]
         c3["lane.sh"]
         c4["check.sh / qa.sh"]
-        c5["qa_dashboard.py"]
         c6["kit.sh"]
-        c7["lint_ops.py<br/>protect_main.sh"]
+        c7["lint_repo.py<br/>protect_main.sh"]
     end
-    subgraph mac["Optional, macOS host 🍎"]
-        m1["mac_runner.sh<br/>self-hosted runner"]
+    subgraph ops["Ops add-on (--ops, or with --ios)"]
+        o1["qa_dashboard.py<br/>dashboard_url.sh"]
+        m1["setup_mac_runner.sh 🍎<br/>self-hosted runner"]
     end
     subgraph ios["iOS add-on 📱🍎"]
         direction LR
@@ -78,7 +78,7 @@ flowchart TB
         i4["testflight.sh and friends"]
     end
     ios -->|"uses lanes, lib.sh"| core
-    mac -->|"runs CI that calls"| core
+    ops -->|"reads lane state; runner runs CI that calls"| core
 ```
 
 Rules of thumb:

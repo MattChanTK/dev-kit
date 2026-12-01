@@ -1,10 +1,10 @@
 # Future work and contributing
 
-**Wanted: Linux self-hosted runner.** `mac_runner.sh` is macOS only (launchd service, osx-arm64 package). A Linux version would install the runner as a systemd service with the same private-repo guards (`register` refuses public repos, `audit`, `push.sh` check) and set the same kind of Actions variable, so the workflow templates could route jobs to it. Best built by someone who runs CI on their own Linux box: build it, test it there, open a PR.
+**Wanted: Linux self-hosted runner.** `setup_mac_runner.sh` is macOS only (launchd service, osx-arm64 package). A Linux version would install the runner as a systemd service with the same private-repo guards (`register` refuses public repos, `audit`, `push.sh` check) and set the same kind of Actions variable, so the workflow templates could route jobs to it. Best built by someone who runs CI on their own Linux box: build it, test it there, open a PR.
 
 ```mermaid
 flowchart LR
-    now["today: mac_runner.sh<br/>launchd, macOS"] --> next["wanted: Linux runner<br/>systemd, same guards"]
+    now["today: setup_mac_runner.sh<br/>launchd, macOS"] --> next["wanted: Linux runner<br/>systemd, same guards"]
     next --> wf["templates route to it<br/>like KIT_MAC_RUNNER"]
 ```
 
