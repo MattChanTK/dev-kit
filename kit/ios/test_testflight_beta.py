@@ -102,6 +102,16 @@ test("review request never deletes or cancels", test_review_path_is_post_only)
 
 GOOD_NOTES = "What's new in this beta\n- A change testers can try.\n\nGetting started: open the app and try it."
 
+# Generic build-8-shaped fixture (same text as kit/ios/test_testflight_notes.py). No app names.
+BUILD8_SHAPED = """What's new in this beta
+- A short "How it works" tour shows the first time you open the camera after sign-in. If you already have the app, you'll see it once after this update.
+- You can replay tours from the menu under Help: How it works, Food photo tips, and Experimental features.
+- Experimental features have clearer names: All photos at once, Keep the whole plate, and Fix photos that look off.
+- The welcome screen now shows the app icon.
+
+Getting started: open the app, tap the shutter and move the phone slowly around your dish for a few seconds. Pick a photo, adjust it if you like, and save.
+"""
+
 
 def loc(text, locale="en-US"):
     return {"data": [{"attributes": {"locale": locale, "whatsNew": text}}]}
@@ -116,32 +126,37 @@ test("blank en-US What to Test is None",
 test("empty localizations are None", lambda: beta.en_us_whats_new({"data": []}) is None)
 
 
-def require_ok():
-    beta.require_whats_new(GOOD_NOTES, [])
+FREEFORM = "Bug fixes and internal cleanup. See the last few days of work."
+
+
+def require_ok(text, lint=False):
+    beta.require_whats_new(text, [], lint)
     return True
 
 
 def require_missing():
     try:
-        beta.require_whats_new(None, [])
+        beta.require_whats_new(None, [], False)
     except SystemExit as error:
         text = str(error)
         return "missing" in text.lower() and "withdrawn" in text and "cancel" not in text.lower()
     return False
 
 
-def require_dirty():
+def require_dirty_when_enabled():
     try:
-        beta.require_whats_new(GOOD_NOTES + " d18f988", [])
+        beta.require_whats_new(FREEFORM, [], True)
     except SystemExit as error:
         text = str(error)
         return "failed lint" in text and "withdrawn" in text and "cancel" not in text.lower()
     return False
 
 
-test("good What to Test allows a submit to proceed", require_ok)
-test("mocked submit with missing notes fails and does not withdraw", require_missing)
-test("mocked submit with dirty notes fails and does not withdraw", require_dirty)
+test("default: empty What to Test refuses submit and does not withdraw", require_missing)
+test("default: non-template What to Test allows submit", lambda: require_ok(FREEFORM, False))
+test("lint on: recommended-template text allows submit", lambda: require_ok(GOOD_NOTES, True))
+test("lint on: build-8-shaped What to Test allows submit", lambda: require_ok(BUILD8_SHAPED, True))
+test("lint on: a template violation refuses submit and does not withdraw", require_dirty_when_enabled)
 
 
 print(f"FAILED {failures} of {count} tool checks" if failures else f"PASS {count} tool checks")

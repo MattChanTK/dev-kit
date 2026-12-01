@@ -6,12 +6,16 @@
     python3 kit/ios/testflight_notes.py --lint <text file>           # compose and lint only: no network
 
 The text file says what's new in this build; the getting-started text for new testers (docs/testflight_new_testers.txt)
-is added after it every time. The composed text must have a "What's new in this beta" heading, at least one "- " or
-"• " bullet, and a "Getting started" line. It must not contain "#12", "PR 12", ticket ids like ABC-123, or SHA-like
-hex tokens (7-40 hex characters with a digit). Optional KIT_WHAT_TO_TEST_FORBID in kit.env is a comma-separated list
-of extra forbidden words. --lint prints the character count and exits 0 or 1; it does not talk to App Store Connect.
-A normal run lints before it writes. Finds the build (waits up to 10 minutes for Apple to list it), then adds or
-replaces its en-US text. Uses the same key as kit/ios/pull_testflight_feedback.py. It's what testers see: ask the user first.
+is added after it every time. Each app writes its own notes. A recommended heading-plus-bullets template is in
+templates/ios/AGENTS.ios.md. Apple's 4000-character limit always applies.
+
+By default there are no format rules. Set KIT_WHAT_TO_TEST_LINT=1 in kit.env to enforce the recommended template:
+a "What's new in this beta" heading, at least one "- " or "• " bullet, and a "Getting started" line; no "#12",
+"PR 12", ticket ids like ABC-123, or SHA-like hex tokens. Optional KIT_WHAT_TO_TEST_FORBID is a comma-separated
+list of extra forbidden words (only when the lint is on). --lint always prints the character count and the
+recommended-template result; it exits nonzero only when the lint is enabled. It does not talk to App Store Connect.
+Finds the build (waits up to 10 minutes for Apple to list it), then adds or replaces its en-US text. Uses the same
+key as kit/ios/pull_testflight_feedback.py. It's what testers see: ask the user first.
 """
 import json
 import os
@@ -44,6 +48,13 @@ def forbid_words(raw=None):
     if raw is None:
         raw = os.environ.get("KIT_WHAT_TO_TEST_FORBID", "")
     return [w.strip() for w in raw.split(",") if w.strip()]
+
+
+def lint_enabled(raw=None):
+    """True when kit.env sets KIT_WHAT_TO_TEST_LINT to 1, true, or yes."""
+    if raw is None:
+        raw = os.environ.get("KIT_WHAT_TO_TEST_LINT", "")
+    return raw.strip().lower() in ("1", "true", "yes")
 
 
 def lint_what_to_test(text, forbid=None):
@@ -122,30 +133,39 @@ def parse_args(argv):
     sys.exit(__doc__)
 
 
-def lint_cli(path, forbid=None):
-    """Compose and lint a text file. Print the character count and PASS or FAIL. No network."""
+def lint_cli(path, forbid=None, require=False):
+    """Compose and report the recommended-template result. No network.
+
+    Always prints the character count and PASS or FAIL. Exits 1 only when require
+    is true (KIT_WHAT_TO_TEST_LINT is on) and the text fails the recommended rules.
+    """
     text = full_text(open(path).read(), open(NEW_TESTERS_FILE).read())
     problems = lint_what_to_test(text, forbid)
     print(f"What to Test: {len(text)} characters")
     if problems:
         for problem in problems:
             print(f"FAIL {problem}")
-        raise SystemExit(1)
+        if require:
+            raise SystemExit(1)
+        print("advisory only; set KIT_WHAT_TO_TEST_LINT=1 to make this fail the command")
+        return
     print("PASS")
 
 
 def main(argv):
     lint_only, number, path = parse_args(argv)
     forbid = forbid_words()
+    require = lint_enabled()
     if lint_only:
-        lint_cli(path, forbid)
+        lint_cli(path, forbid, require)
         return
     if number is None:
         number = str(asc_build_number.latest_uploaded())
     text = full_text(open(path).read(), open(NEW_TESTERS_FILE).read())
-    problems = lint_what_to_test(text, forbid)
-    if problems:
-        sys.exit("What to Test failed lint: " + "; ".join(problems))
+    if require:
+        problems = lint_what_to_test(text, forbid)
+        if problems:
+            sys.exit("What to Test failed lint: " + "; ".join(problems))
     env = {**asc.load_env(), **{k: v for k, v in os.environ.items() if k.isupper()}}
     key_id, issuer, bundle = env.get("ASC_KEY_ID"), env.get("ASC_ISSUER_ID"), env.get("APPLE_BUNDLE_ID")
     if not (key_id and issuer and bundle):

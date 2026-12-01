@@ -62,53 +62,49 @@ test("forbid_words splits a comma list",
      lambda: notes.forbid_words(" secretword, internal ") == ["secretword", "internal"])
 
 
-def lint_cli_pass():
+def run_lint_cli(whats_new, footer_text, require):
     from io import StringIO
     with tempfile.TemporaryDirectory() as folder:
         whats = os.path.join(folder, "whats-new.txt")
         footer = os.path.join(folder, "new-testers.txt")
-        open(whats, "w").write("What's new in this beta\n- A change testers can try.\n")
-        open(footer, "w").write("Getting started: open the app and try it.")
+        open(whats, "w").write(whats_new)
+        open(footer, "w").write(footer_text)
         saved, notes.NEW_TESTERS_FILE = notes.NEW_TESTERS_FILE, footer
         buf, stdout = StringIO(), sys.stdout
         sys.stdout = buf
         try:
-            notes.lint_cli(whats, [])
+            notes.lint_cli(whats, [], require)
             code = 0
         except SystemExit as error:
             code = error.code if isinstance(error.code, int) else 1
         finally:
             sys.stdout = stdout
             notes.NEW_TESTERS_FILE = saved
-        return code == 0 and "PASS" in buf.getvalue() and "characters" in buf.getvalue()
+        return code, buf.getvalue()
 
 
-def lint_cli_fail_prints_count():
-    with tempfile.TemporaryDirectory() as folder:
-        whats = os.path.join(folder, "whats-new.txt")
-        footer = os.path.join(folder, "new-testers.txt")
-        open(whats, "w").write("just a changelog\n")
-        open(footer, "w").write("Getting started: open the app and try it.")
-        saved, notes.NEW_TESTERS_FILE = notes.NEW_TESTERS_FILE, footer
-        # Capture print by redirecting stdout
-        from io import StringIO
-        buf = StringIO()
-        stdout = sys.stdout
-        sys.stdout = buf
-        try:
-            notes.lint_cli(whats, [])
-            code = 0
-        except SystemExit as error:
-            code = error.code if isinstance(error.code, int) else 1
-        finally:
-            sys.stdout = stdout
-            notes.NEW_TESTERS_FILE = saved
-        out = buf.getvalue()
-        return code == 1 and "characters" in out and "FAIL" in out and "PASS" not in out.split("FAIL")[0]
+def lint_cli_pass():
+    code, out = run_lint_cli("What's new in this beta\n- A change testers can try.\n",
+                             "Getting started: open the app and try it.", False)
+    return code == 0 and "PASS" in out and "characters" in out
 
 
-test("--lint of a good file prints PASS", lint_cli_pass)
-test("--lint of a bad file prints FAIL and a character count", lint_cli_fail_prints_count)
+def lint_cli_advisory():
+    code, out = run_lint_cli("just a changelog\n", "Getting started: open the app and try it.", False)
+    return code == 0 and "characters" in out and "FAIL" in out and "advisory" in out
+
+
+def lint_cli_required_fails():
+    code, out = run_lint_cli("just a changelog\n", "Getting started: open the app and try it.", True)
+    return code == 1 and "characters" in out and "FAIL" in out
+
+
+test("KIT_WHAT_TO_TEST_LINT=1/true/yes enables the lint",
+     lambda: notes.lint_enabled("1") and notes.lint_enabled("true") and notes.lint_enabled("YES")
+     and not notes.lint_enabled("") and not notes.lint_enabled("0"))
+test("--lint of a good file prints PASS and exits 0", lint_cli_pass)
+test("--lint of a non-template file is advisory (exit 0) when lint is off", lint_cli_advisory)
+test("--lint of a non-template file exits 1 when lint is on", lint_cli_required_fails)
 
 print(f"FAILED {failures} of {count} tool checks" if failures else f"PASS {count} tool checks")
 raise SystemExit(1 if failures else 0)

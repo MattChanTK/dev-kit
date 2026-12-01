@@ -7,7 +7,8 @@
 
 Waits for Apple to finish processing the build (up to 30 minutes), adds it to every external beta group, and submits
 it for Apple's beta review (a new version needs one; Apple then releases it to the groups by itself). Internal testers
-get builds without this. Refuses to submit if the build's en-US What to Test is missing or fails the lint in
+get builds without this. Refuses to submit if the build's en-US What to Test is missing or blank. If
+KIT_WHAT_TO_TEST_LINT=1, it also refuses when the text fails the recommended-template lint in
 kit/ios/testflight_notes.py. It never withdraws or cancels a build. Uses the same key as kit/ios/pull_testflight_feedback.py.
 It's what testers get: ask the user first.
 
@@ -62,13 +63,14 @@ def en_us_whats_new(localizations):
     return None
 
 
-def require_whats_new(text, forbid=None):
-    """Stop if What to Test is missing or fails lint. Never withdraws a build."""
+def require_whats_new(text, forbid=None, lint=False):
+    """Stop if What to Test is missing. If lint is on, also stop when it fails the recommended template. Never withdraws a build."""
     if text is None or not str(text).strip():
         sys.exit("What to Test is missing for this build; set it with kit/ios/testflight_notes.py first. Nothing was withdrawn.")
-    problems = notes.lint_what_to_test(text, forbid)
-    if problems:
-        sys.exit("What to Test failed lint: " + "; ".join(problems) + ". Nothing was withdrawn.")
+    if lint:
+        problems = notes.lint_what_to_test(text, forbid)
+        if problems:
+            sys.exit("What to Test failed lint: " + "; ".join(problems) + ". Nothing was withdrawn.")
 
 
 def submit_review(post, wait, interval, timeout, sleeper=time.sleep, clock=time.time):
@@ -150,7 +152,7 @@ def main(argv):
         time.sleep(POLL_SECONDS)
     build_id = builds[0]["id"]
     localizations = asc.get(f"/v1/builds/{build_id}/betaBuildLocalizations", auth())
-    require_whats_new(en_us_whats_new(localizations), notes.forbid_words())
+    require_whats_new(en_us_whats_new(localizations), notes.forbid_words(), notes.lint_enabled())
     groups = external_groups(asc.get(f"/v1/apps/{app_id}/betaGroups?limit=50", auth()))
     if not groups:
         sys.exit("No external beta group on App Store Connect")

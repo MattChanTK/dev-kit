@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0 (2026-12-01)
+- TestFlight What to Test is each app's own text. `kit/ios/testflight_beta.py` refuses an external submit only when the build's en-US What to Test is missing or blank. Apple's 4000-character cap is unchanged. The getting-started footer still appends as before.
+- A recommended heading-plus-bullets template is in `templates/ios/AGENTS.ios.md`. Set `KIT_WHAT_TO_TEST_LINT=1` in kit.env to enforce it (heading, bullets, Getting started line; no PR numbers, ticket ids, or SHA-like tokens). Optional `KIT_WHAT_TO_TEST_FORBID` is a comma list of extra forbidden words, used only when that lint is on.
+- `python3 kit/ios/testflight_notes.py --lint <file>` prints the character count and the recommended-template result, with no network. It exits nonzero only when the lint is enabled.
+- Upgrade: `kit/tools/kit.sh update v1.2.0`. Nothing required. Set `KIT_WHAT_TO_TEST_LINT=1` if you want the recommended rules enforced.
+
+
 ## v1.1.2 (2026-12-01)
 - `kit/tools/qa.sh release NAME` (and the `qa.sh NAME` shortcut): refuses a dirty tree (uncommitted or untracked files) with NO-GO before taking a lane, and stops at the first failed step (the rest print `skip:`). Before, it ran every step, so a failed test still ran a long layout check. `--print-plan` says so. Tests in `kit/tools/test_qa.sh`.
 - Upgrade: `kit/tools/kit.sh update v1.1.2`. Nothing else; order `KIT_QA_RELEASE_<NAME>` cheap steps first.
