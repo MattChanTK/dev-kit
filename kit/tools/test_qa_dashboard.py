@@ -433,7 +433,7 @@ def lane_env(d):
     return env
 
 
-def wait_file(pred, seconds=5):
+def wait_file(pred, seconds=20):   # generous: a busy Mac runner can take seconds to start python
     end = time.time() + seconds
     while time.time() < end:
         got = pred()
@@ -469,12 +469,17 @@ def lane_meta_lifecycle():
     hold.wait(timeout=10)
     wait.wait(timeout=10)
     gone_after = wait_file(lambda: metas(d) == {} or None)
-    return bool(held and held["state"] == "running" and held["lane"] == "heavy" and held["slot"] == "heavy"
-                and held["started_at"] and held["queued_at"] and "branch" in held and held["cwd"] == HERE
-                and sys.executable in held["command"] and waiting
-                and [h["pid"] for h in view["heavy"]["holders"]] == [hold.pid]
-                and [w["pid"] for w in view["heavy"]["waiters"]] == [wait.pid] and gone_after
-                and hold.returncode == 0 and wait.returncode == 0)
+    parts = {"holder meta": bool(held and held["state"] == "running" and held["lane"] == "heavy"
+                                 and held["slot"] == "heavy" and held["started_at"] and held["queued_at"]
+                                 and "branch" in held and held["cwd"] == HERE and sys.executable in held["command"]),
+             "waiter meta": bool(waiting),
+             "view holders": [h["pid"] for h in view["heavy"]["holders"]] == [hold.pid],
+             "view waiters": [w["pid"] for w in view["heavy"]["waiters"]] == [wait.pid],
+             "meta removed": bool(gone_after), "exit codes": hold.returncode == 0 and wait.returncode == 0}
+    bad = [k for k, v in parts.items() if not v]
+    if bad:   # say which part, so a failure on a busy runner can be traced
+        print("  lane lifecycle failed: %s (held=%r view=%r left=%r)" % (", ".join(bad), held, view["heavy"], metas(d)))
+    return not bad
 
 
 def lane_light_slot():
