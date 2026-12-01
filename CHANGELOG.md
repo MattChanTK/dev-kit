@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.2 (2026-12-01)
+- `kit/tools/test_lane.sh`: file counts strip the spaces macOS `wc -l` puts before the number. The real cause of the v0.7.0 / v0.7.1 failures on a Mac (Linux CI passed). The light-slot check also waits until the 4th run says it is waiting, not only until 3 have started (it could check too early).
+- dev-kit CI runs the kit tests on macOS as well as Linux, and tags a release only after both pass (the `release` job moved into `test.yml`; `release.yml` is now manual only). Mac-only bugs (BSD tools, bash 3.2) go red in the dev-kit PR instead of in a project after the tag.
+- `kit/tools/lint_ops.py bash32`: also flags `"$(… wc -l)"` compared as text (`=`, `==`, `!=`) unless piped through `tr -d`.
+- Upgrade: `kit/tools/kit.sh update v0.7.2`.
+
 ## v0.7.1 (2026-12-01)
 - `kit/tools/test_lane.sh`: the nested-log and prune checks use their own log dirs. They counted files in a dir that earlier background test runs could still write to, so they failed on a busy Mac runner.
 - Upgrade: `kit/tools/kit.sh update v0.7.1`.

@@ -1,4 +1,6 @@
-# dev-kit's own fast checks on every PR and push to main. GitHub-hosted only.
+# dev-kit's own fast checks on every PR and push to main, on Linux and macOS (GitHub-hosted; free for a
+# public repo). macOS catches BSD-tool and bash 3.2 differences before a tag: projects run the kit on Macs.
+# On main, the release job tags kit/VERSION only after both pass.
 name: tests
 on:
   pull_request:
@@ -6,8 +8,13 @@ on:
     branches: [main]
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     env:
       GIT_AUTHOR_NAME: ci
       GIT_AUTHOR_EMAIL: ci@example.com
@@ -18,3 +25,26 @@ jobs:
         with:
           fetch-depth: 0
       - run: touch CLAUDE.local.md && kit/tools/check.sh
+  release:
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag and release if kit/VERSION is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(cat kit/VERSION)
+          case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "kit/VERSION '$tag' is not vX.Y.Z"; exit 1 ;; esac
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "$tag exists"; exit 0; fi
+          sed -n "/^## $tag/,/^## v/p" CHANGELOG.md | sed '1d;$d' > notes.md
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
+          gh release create "$tag" --title "$tag" --notes-file notes.md
