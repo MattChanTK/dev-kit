@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `kit/tools/test_kit.sh`: the `kit.sh contribute` check sets a dummy git identity. CI runners have none, so the commit failed (`Author identity unknown`) since v0.6.2 ran self-tests in a clean env.
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
 
