@@ -38,6 +38,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
 | `kit/tools/mac_runner.sh` | optional self-hosted Mac runner for a private repo (macOS host only; see below) |
 | `templates/core/` | `tests.yml` workflow, CLAUDE.md rules (caveman talk, short sessions, worktrees, merge gate), docs skeleton, kit.env.example |
+| `templates/daily/` | Opt-in `daily-data.yml`: a daily run's keyed data (admin API, TestFlight) made on the self-hosted runner as a scrubbed artifact ([docs/DAILY_BOT.md](docs/DAILY_BOT.md)) |
 | `templates/claude-user-settings.example.json` | `~/.claude/settings.json` autoMode soft_deny + environment pattern |
 | `docs/DAILY_BOT.md` | running a daily maintenance agent on a kit repo: kit step, in-session check, iOS add-on Swift gate, lessons |
 

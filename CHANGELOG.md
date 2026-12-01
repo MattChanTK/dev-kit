@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.3 (2026-12-01)
+- `templates/daily/.github/workflows/daily-data.yml` (opt-in, not installed by default): the daily run's keyed data on the self-hosted runner. It runs the project's `tools/daily_data.sh <out>` and uploads a scrubbed digest as a 2-day artifact for the cloud run. Keys stay on the machine.
+- `docs/DAILY_BOT.md`: Mac data via that job instead of device folders or Remote Control (scheduled runs get neither reliably). Allow `*.blob.core.windows.net` for artifact downloads. Real DAU when the server has a seen time. Seed the state file before the first run. Auto mode may block a scheduled run's merges until the owner types "merge N" in its thread.
+- Upgrade: optional, `kit/tools/kit.sh update v0.7.3`. To switch a daily run to the Mac data job, copy the workflow, write `tools/daily_data.sh`, and allow the blob host.
+
 ## v0.7.2 (2026-12-01)
 - `kit/tools/test_lane.sh`: file counts strip the spaces macOS `wc -l` puts before the number. The real cause of the v0.7.0 / v0.7.1 failures on a Mac (Linux CI passed). The light-slot check also waits until the 4th run says it is waiting, not only until 3 have started (it could check too early).
 - dev-kit CI runs the kit tests on macOS as well as Linux, and tags a release only after both pass (the `release` job moved into `test.yml`; `release.yml` is now manual only). Mac-only bugs (BSD tools, bash 3.2) go red in the dev-kit PR instead of in a project after the tag.
