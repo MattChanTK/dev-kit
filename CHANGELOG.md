@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `templates/maintenance-bot-prompt.md`: paste-in prompt for a daily maintenance bot (scheduled task). Checks health, kit tag, own PRs, outside PRs, new issues; auto-merge gate; `needs-approval` label for the maintainer; quiet days change and log nothing; never opens issues. Not installed by `install.sh`.
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
 
