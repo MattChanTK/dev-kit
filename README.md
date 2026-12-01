@@ -2,6 +2,8 @@
 
 Shared tooling, rules and doc layout for small repos worked on with coding agents.
 
+**New here? Read the [guide](docs/guide/README.md)**: how the parts fit together, with diagrams.
+
 Works on macOS or Linux. Core needs bash, git, Python 3 and the `gh` CLI. Nothing in the core is tied to a language, platform or project.
 
 ## Core and the iOS add-on (read this first, agents)
@@ -42,6 +44,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `templates/core/` | `tests.yml` workflow, AGENTS.md rules (caveman talk, short sessions, worktrees, merge gate), `.gemini/settings.json`, docs skeleton, kit.env.example |
 | `templates/daily/` | Opt-in `daily-data.yml`: a daily run's keyed data (admin API, TestFlight) made on the self-hosted runner as a scrubbed artifact ([docs/DAILY_BOT.md](docs/DAILY_BOT.md)) |
 | `templates/claude-user-settings.example.json` | `~/.claude/settings.json` autoMode soft_deny + environment pattern |
+| `docs/guide/` | the guide: install, session flow, lanes, QA, CI, releases, daily bot, troubleshooting (Mermaid diagrams) |
 | `docs/DAILY_BOT.md` | running a daily maintenance agent on a kit repo: kit step, in-session check, iOS add-on Swift gate, lessons |
 
 ## What's inside: iOS add-on (`--ios` only; needs a Mac with Xcode)
