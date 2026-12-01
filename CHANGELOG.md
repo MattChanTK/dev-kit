@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.0 (2026-12-01)
+- `kit/ios/check_layouts.sh` session mode (`KIT_LAYOUT_SESSION=1`): one app launch per phone; the script waits for the app's ready file (`KIT_LAYOUT_READY_TIMEOUT`, 300 s; one relaunch, then `app never ready`), then sends each shot through `Documents/kit-layout-command.json` (`token`, `state`, `orientation`, `args`) and waits for the ack (`KIT_LAYOUT_STEP_TIMEOUT`, 20 s) and a settled dump (`layout_rules.py --probe`). Much faster than a launch per shot. Protocol in `templates/ios/LayoutDump.swift`'s header.
+- Shot lines take an optional 4th column, the text sizes for that line (default `KIT_LAYOUT_TEXT_SIZES`); shots are grouped by size. `KIT_LAYOUT_LAUNCH_ARGS` (every launch), `KIT_LAYOUT_GRANT` (simctl privacy grants). Screenshots retry `--display=primary` (two-screen simulators).
+- `kit/tools/layout_rules.py`: `required` entries can be a list (one of them); top-level `sets` with `extends`; `if_present` / `if_absent` rules per id; `equal_inset` `inset`/`inset_tol`/`optional`; `gap` `top_half_only`; a dump's `state` and `textSize` stamps must match `--state` / `--text-size`; `--probe` (fresh, stamped, container drawn, `settle_any`). New tests in `test_layout_rules.py` (33) and `test_check_layouts.sh` (22, session mode against a fake app).
+- Upgrade: `kit/tools/kit.sh update v1.2.0`. Nothing to change: launch mode and existing rules work as before.
+
 ## v1.1.2 (2026-12-01)
 - `kit/tools/qa.sh release NAME` (and the `qa.sh NAME` shortcut): refuses a dirty tree (uncommitted or untracked files) with NO-GO before taking a lane, and stops at the first failed step (the rest print `skip:`). Before, it ran every step, so a failed test still ran a long layout check. `--print-plan` says so. Tests in `kit/tools/test_qa.sh`.
 - Upgrade: `kit/tools/kit.sh update v1.1.2`. Nothing else; order `KIT_QA_RELEASE_<NAME>` cheap steps first.

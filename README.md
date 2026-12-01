@@ -42,7 +42,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/qa.sh` | one QA entry point: `smoke`, `pr N`, `batch N…`, `release NAME` (clean tree, stops at the first failure); commands from kit.env (a project plugs its own selector in with `KIT_QA_SELECT`); queued through lane.sh; logs to ~/qa-logs; `--print-plan` |
 | `kit/tools/protect_main.sh` | apply a branch ruleset: block deletion and force-push, require the checks in `KIT_REQUIRED_CHECKS`, block direct pushes, no bypass. Dry-run default; `--apply` writes. Never weakens an existing kit ruleset. On HTTP 403, says this plan does not enforce rulesets. The default list is `tests` and `swift ready` (iOS); a project without the add-on must set `KIT_REQUIRED_CHECKS=tests` |
 | `kit/tools/lint_repo.py` | bash 3.2 empty-array expansions (the bash macOS ships), changelog date headings (optional colon), self-hosted workflow steps outside `lane.sh`, and for iOS projects unguarded `xcodebuild` / `simctl` / `check_layouts.sh`. Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER` |
-| `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
+| `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required or one-of, hidden, flush to an edge, no overlap, equal inset, gap, match, tap size; shared sets, rules only when an id is or isn't on screen), orientation-aware; `--probe` for a settled dump |
 | `kit/tools/runner_guard.sh` | push.sh's guard: refuse a push from a checkout whose repo has a self-hosted runner here and is not private |
 | `templates/core/` | `tests.yml` workflow, AGENTS.md rules (caveman talk, short sessions, worktrees, merge gate), `.gemini/settings.json`, docs skeleton, kit.env.example |
 | `templates/claude-user-settings.example.json` | `~/.claude/settings.json` autoMode soft_deny + environment pattern |
@@ -60,7 +60,7 @@ One machine shared by parallel sessions and CI. Lanes and the runner push guard 
 ## What's inside: iOS add-on (`--ios` only; needs a Mac with Xcode)
 | Path | What |
 |---|---|
-| `kit/ios/check_layouts.sh` | simulator driver: phones x text sizes x shots, waits for the app's dump, screenshots, checks with layout_rules.py |
+| `kit/ios/check_layouts.sh` | simulator driver: phones x text sizes x shots (sizes per shot line allowed), waits for the app's dump, screenshots, checks with layout_rules.py; session mode (`KIT_LAYOUT_SESSION=1`): one launch per phone, shots stepped through a command file |
 | `kit/ios/build.sh`, `release_check.sh`, `release_gate.py` | unsigned Debug/Release builds with same-SHA stamps; release steps (same SHA, build number vs TestFlight, phone count) |
 | `kit/ios/xcodebuild.sh`, `simctl.sh` | lane-guarded wrappers |
 | `kit/ios/ship.sh` | build, install, open on the iPhone |

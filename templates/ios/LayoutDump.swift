@@ -3,6 +3,10 @@
 // the root view gets .layoutDumpHost(). When launched with -kitLayoutToken, it writes
 // Documents/layout-dump.json: {"token": T, "frames": [{"id", "x", "y", "width", "height"}]} in screen points.
 // Not compiled by dev-kit's own tests: build it in your app once and fix any SDK differences.
+// This file is launch mode (one launch per shot). Session mode (KIT_LAYOUT_SESSION=1, one launch per phone) needs the
+// app to also: write Documents/kit-layout-ready.json {"session": <-kitLayoutSessionID>} once drawn; poll
+// Documents/kit-layout-command.json; for each new token apply "state", "orientation" and "args" ("-key value" pairs),
+// write kit-layout-ack.json {"token"} and then the dump with that token (optionally "state" and "textSize").
 #if DEBUG
 import SwiftUI
 
