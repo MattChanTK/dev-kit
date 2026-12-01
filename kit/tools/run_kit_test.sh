@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run a kit self-test in a clean environment: no project kit.env, no inherited KIT_*,
-# and no stray GIT_* / PYTHONPATH from the caller (commit identity GIT_AUTHOR_* / GIT_COMMITTER_* passes).
+# and no stray GIT_* / PYTHONPATH from the caller.
 #   kit/tools/run_kit_test.sh command [args…]
 # kit/tools/check.sh uses this for every kit self-test. Apps that also run those
 # tests (for example from tools/test_py.sh) should call this script the same way.
@@ -23,9 +23,5 @@ env_args=(
 [ -n "${USER:-}" ] && env_args+=("USER=$USER")
 [ -n "${LOGNAME:-}" ] && env_args+=("LOGNAME=$LOGNAME")
 [ -n "${LC_ALL:-}" ] && env_args+=("LC_ALL=$LC_ALL")
-# Commit identity only (CI sets these instead of a global git config; tests that commit need them).
-for v in GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL; do
-    [ -n "${!v:-}" ] && env_args+=("$v=${!v}")
-done
 
 exec env -i "${env_args[@]+"${env_args[@]}"}" "$@"

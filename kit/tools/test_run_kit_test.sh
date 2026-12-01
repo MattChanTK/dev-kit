@@ -13,8 +13,6 @@ export KIT_APP_FILE_RE='^leaked/'
 export KIT_MAIN_BRANCH=not-main
 export GIT_DIR=/nonexistent/git-dir
 export PYTHONPATH=/nonexistent/pypath
-export GIT_AUTHOR_EMAIL=ci@example.com
-export GIT_COMMITTER_NAME=ci
 
 probe=$("$here/run_kit_test.sh" env) || { echo "FAIL run_kit_test.sh env exited $?"; exit 1; }
 
@@ -25,8 +23,6 @@ echo "$probe" | grep -q "^KIT_APP_FILE_RE=" && fail "KIT_APP_FILE_RE leaked" || 
 echo "$probe" | grep -q "^KIT_MAIN_BRANCH=" && fail "KIT_MAIN_BRANCH leaked" || ok
 echo "$probe" | grep -q "^GIT_DIR=" && fail "GIT_DIR leaked" || ok
 echo "$probe" | grep -q "^PYTHONPATH=" && fail "PYTHONPATH leaked" || ok
-echo "$probe" | grep -qx "GIT_AUTHOR_EMAIL=ci@example.com" && ok || fail "GIT_AUTHOR_EMAIL (commit identity) dropped"
-echo "$probe" | grep -qx "GIT_COMMITTER_NAME=ci" && ok || fail "GIT_COMMITTER_NAME (commit identity) dropped"
 echo "$probe" | grep -q "^HOME=" && ok || fail "HOME missing"
 echo "$probe" | grep -q "^PATH=" && ok || fail "PATH missing"
 echo "$probe" | grep -q "^TMPDIR=" && ok || fail "TMPDIR missing"
