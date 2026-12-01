@@ -342,6 +342,35 @@ def plist_repos():
         qd.REPOS_RAW = saved
 test("plist carries KIT_DASHBOARD_REPOS", plist_repos)
 
+
+def discover():
+    now = time.time()
+    iso = lambda days: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - days * 86400))
+    repos = [{"full_name": "o/app", "pushed_at": iso(1)}, {"full_name": "o/kit", "pushed_at": iso(2)},
+             {"full_name": "o/nokit", "pushed_at": iso(1)}, {"full_name": "o/old", "pushed_at": iso(90)},
+             {"full_name": "o/gone", "pushed_at": iso(1), "archived": True}]
+    calls = []
+    def runner(argv):
+        calls.append(argv)
+        if argv[2].startswith("user/repos"):
+            return _Cmd(json.dumps(repos))
+        return _Cmd("", 0 if argv[2] in ("repos/o/app/contents/kit/VERSION", "repos/o/kit/contents/kit/VERSION") else 1)
+    found = qd.discover_kit_repos(runner, now, 30)
+    checked = sorted(a[2].split("/")[2] for a in calls[1:])
+    return found == ["o/app", "o/kit"] and checked == ["app", "kit", "nokit"]
+test("discover: recent, not archived, has kit/VERSION", discover)
+
+
+def discover_cache():
+    c = qd.Cache([None], discover=lambda: ["o/a", "o/b"])
+    first = c.current_repos(now=1000.0)
+    c.discover = lambda: (_ for _ in ()).throw(RuntimeError("gh down"))
+    kept = c.current_repos(now=1000.0 + qd.DISCOVER_EVERY_S)
+    fixed = qd.Cache(["o/x"], discover=lambda: ["o/a"]).current_repos(now=5000.0)
+    empty = qd.Cache([None], discover=lambda: []).current_repos(now=5000.0)
+    return first == ["o/a", "o/b"] and kept == ["o/a", "o/b"] and fixed == ["o/x"] and empty == [None]
+test("discover: used only without KIT_DASHBOARD_REPOS; failure keeps the last list", discover_cache)
+
 # ---- LaunchAgent plist ----
 test("plist has the label and no token",
      lambda: (lambda p: p["Label"] == "com.kit.qa-dashboard" and TOKEN not in json.dumps(p)

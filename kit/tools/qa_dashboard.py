@@ -14,13 +14,16 @@ en0, otherwise the first non-loopback IPv4). The token is kept and is never
 printed or logged. No controls: the page only reads.
 
 Open PRs come from gh for every repo in KIT_DASHBOARD_REPOS (owner/repo, space
-or comma separated; default: this checkout's own repo), one list, each prefixed
-with its repo.
+or comma separated), one list, each prefixed with its repo. Unset: every repo of
+the signed-in gh user (own and org) pushed in the last KIT_DASHBOARD_ACTIVE_DAYS
+(30) that has kit/VERSION, i.e. uses dev-kit, found again every 10 min; if that
+finds none or fails, this checkout's own repo.
 
 Lane state comes from tools/lane.py's <lock dir>/meta/<pid>.json files; dead
 pids are dropped. Python 3.9+, standard library only.
 """
 import argparse
+import calendar
 import hmac
 import html
 import http.cookies
@@ -75,6 +78,7 @@ TAIL_LINES = 200
 TAIL_BYTES = 64 * 1024
 HEALTH_EVERY_S = 10
 PRS_EVERY_S = 30
+DISCOVER_EVERY_S = 600
 URL_CHECK_EVERY_S = 60
 CMD_TIMEOUT_S = 15
 _INET_IPV4 = re.compile(r"(?:^|\s)inet\s+(\d{1,3}(?:\.\d{1,3}){3})\b")
@@ -479,6 +483,39 @@ def open_prs(repo=None, runner=None):
     return prs
 
 
+def _iso_ts(text):
+    try:
+        return float(calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ")))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def active_days():
+    try:
+        return max(1, int(os.environ.get("KIT_DASHBOARD_ACTIVE_DAYS", "30")))
+    except ValueError:
+        return 30
+
+
+def discover_kit_repos(runner=None, now=None, days=None):
+    """Repos of the signed-in gh user (own and org), not archived, pushed in the last `days`, that have kit/VERSION."""
+    runner = runner or (lambda a: run(a, timeout=30))
+    now, days = now or time.time(), days or active_days()
+    out = runner(["gh", "api", "user/repos?per_page=100&sort=pushed&affiliation=owner,organization_member"])
+    if out.returncode != 0:
+        raise RuntimeError("gh api user/repos exited %d" % out.returncode)
+    found = []
+    for r in json.loads(out.stdout):
+        name = r.get("full_name") or ""
+        if r.get("archived") or not re.fullmatch(r"[\w.-]+/[\w.-]+", name):
+            continue
+        if _iso_ts(r.get("pushed_at")) < now - days * 86400:
+            continue
+        if runner(["gh", "api", "repos/%s/contents/kit/VERSION" % name, "--silent"]).returncode == 0:
+            found.append(name)
+    return sorted(found)
+
+
 def all_open_prs(repos, fetch=open_prs):
     """One list over every repo, newest update first; a repo that fails adds an error line, the rest still show."""
     items, errors = [], []
@@ -494,9 +531,12 @@ def all_open_prs(repos, fetch=open_prs):
 class Cache:
     """Slow facts (health, PRs) refreshed in background threads so /api/status stays fast."""
 
-    def __init__(self, repos=None):
+    def __init__(self, repos=None, discover=None):
+        """repos: fixed list; [None] or empty with discover: find dev-kit repos every DISCOVER_EVERY_S."""
         self.lock = threading.Lock()
         self.repos = repos or [None]
+        self.discover = discover if self.repos == [None] else None
+        self.discovered_at = 0.0
         self.health = {"updated_at": None, "load": None, "swap": None, "simulators": None, "errors": ["starting"]}
         self.prs = {"items": [], "updated_at": None, "error": "starting"}
 
@@ -505,8 +545,18 @@ class Cache:
         with self.lock:
             self.health = h
 
+    def current_repos(self, now=None):
+        now = now or time.time()
+        if self.discover and now - self.discovered_at >= DISCOVER_EVERY_S:
+            self.discovered_at = now
+            try:
+                self.repos = self.discover() or [None]
+            except (OSError, subprocess.SubprocessError, RuntimeError, ValueError):
+                pass   # keep the last list (first time: this checkout)
+        return self.repos
+
     def refresh_prs(self):
-        p = all_open_prs(self.repos)
+        p = all_open_prs(self.current_repos())
         with self.lock:
             self.prs = p
 
@@ -674,7 +724,7 @@ def main(argv=None):
     LOCAL_VALUES = local_secret_values()
     cdir = config_dir()
     token = load_token(cdir)
-    cache = Cache(dashboard_repos(REPOS_RAW))
+    cache = Cache(dashboard_repos(REPOS_RAW), discover=discover_kit_repos)
     cache.start()
     srv = make_server(args.host, args.port, token, lane_dir(), log_dir(), cache)
     port = srv.server_address[1]
