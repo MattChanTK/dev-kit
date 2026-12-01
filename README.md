@@ -6,12 +6,16 @@ Shared tooling, rules and doc layout for small repos worked on with coding agent
 
 Works on macOS or Linux. Core needs bash, git, Python 3 and the `gh` CLI. Nothing in the core is tied to a language, platform or project.
 
-## Core and the iOS add-on (read this first, agents)
-- **Core** (`kit/tools/`, `templates/core/`) is what every project gets. It is the default.
-- **iOS add-on** (`kit/ios/`, `templates/ios/`) is only for iOS app projects. It needs a Mac with Xcode. A plain `./install.sh <repo>` does not install it; only `--ios` does.
-- A project has the add-on only if it has `kit/ios/`. No `kit/ios/`: ignore every iOS, Xcode, Swift, simulator, TestFlight and Mac-runner line in this README, and don't add them.
-- Don't assume a Mac. Only the iOS add-on and the optional Mac runner need one; those lines say so.
-- Adding the add-on later: copy `kit/ios/` and the `templates/ios/` files from dev-kit at the project's pinned tag (`kit/VERSION`). `kit.sh update` keeps `kit/ios/` from then on.
+## Core and add-ons (read this first, agents)
+| Part | Folder | Who gets it | Use it when |
+|---|---|---|---|
+| **Core** | `kit/tools/`, `templates/core/` | every project (default) | always: commit, push, worktrees, lanes, check, QA, kit updates |
+| **Ops add-on** | `kit/ops/`, `templates/ops/` | `--ops`, or with `--ios` | one machine runs this project's sessions or CI: the QA dashboard, a self-hosted runner, the daily-data job. One project per machine is enough for the dashboard (it shows every kit repo). |
+| **iOS add-on** | `kit/ios/`, `templates/ios/` | `--ios` only; needs a Mac with Xcode | an iOS app: builds, Swift gate, layout check, TestFlight |
+
+- A project has an add-on only if it has its folder (`kit/ops/`, `kit/ios/`). Folder missing: ignore every line in this README, the guide and AGENTS.md about that add-on (dashboard, runner, daily data; or iOS, Xcode, Swift, simulator, TestFlight), and don't add them unasked.
+- Don't assume a Mac. Only the iOS add-on and `mac_runner.sh` need one; those lines say so. Core (lanes and the push guard included) runs on macOS or Linux.
+- Adding an add-on later: `./install.sh` won't touch an existing `kit/`; copy `kit/<addon>/` (and its `templates/<addon>/` files) from dev-kit at the project's pinned tag (`kit/VERSION`). `kit.sh update` keeps it from then on. Dropping ops: `kit/tools/kit.sh update --no-ops`.
 
 ## How projects use it
 Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen only when that project runs `kit/tools/kit.sh update`, so a new release never disturbs a project by surprise.

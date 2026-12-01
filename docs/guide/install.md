@@ -17,7 +17,7 @@ kit/tools/kit.sh update v0.7.5      # or no tag = latest
 kit/tools/check.sh
 # commit kit/ on its own
 ```
-`update` prints the CHANGELOG entries between the two tags. It refuses if `kit/` has local edits (contribute them first, or `--force` to drop them). It keeps `kit/ios/` only where it already exists.
+`update` prints the CHANGELOG entries between the two tags. It refuses if `kit/` has local edits (contribute them first, or `--force` to drop them). It keeps `kit/ios/` and `kit/ops/` only where they already exist (`kit/ops/` is also added to kits from before v1.1.0); `--no-ops` leaves ops out.
 
 ## Contribute (a kit fix found in a project)
 Fix it in the project's `kit/`, test it there, then:
