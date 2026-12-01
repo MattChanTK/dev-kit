@@ -8,7 +8,7 @@ One entry point for every QA run. The commands come from `kit.env`, so the same 
 | `qa.sh smoke` | quick check of the current tree (dirty OK): `KIT_QA_SMOKE` |
 | `qa.sh pr N` | one PR's checks in a temp worktree; `KIT_QA_SELECT` can pick commands from the changed paths |
 | `qa.sh batch N M ...` | each PR's full checks, then stack them off main (stops on conflicts), builds if app files changed, one layout check if UI changed 📱, then `KIT_QA_AFTER_PASS` per PR head |
-| `qa.sh release NAME` | every `KIT_QA_RELEASE_<NAME>` step; prints GO or NO-GO |
+| `qa.sh release NAME` | on a clean tree only: each `KIT_QA_RELEASE_<NAME>` step in order, stopping at the first failure; prints GO or NO-GO |
 | `--print-plan` | show the steps, run nothing |
 
 `qa.sh` never merges, pushes to main, uploads or calls paid APIs. Every run is queued through `lane.sh` and logs to `KIT_QA_LOG_DIR` (default `~/qa-logs`).
