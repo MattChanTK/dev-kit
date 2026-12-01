@@ -149,6 +149,7 @@ need_lane heavy "$KIT_DIR/ios/check_layouts.sh" ${set_name:+--set "$set_name"} "
     ${only_size:+--text-size "$only_size"} ${only_state:+--state "$only_state"} ${only_orient:+--orientation "$only_orient"} --jobs "$jobs"
 sim() { "$KIT_DIR/ios/simctl.sh" "$@"; }
 
+mkdir -p build   # a fresh clone has no build/ yet: the build log goes there
 echo "== build for the simulator =="
 "$KIT_DIR/ios/xcodebuild.sh" -project "$KIT_XCODE_PROJECT" -scheme "$KIT_SCHEME" -configuration Debug \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath build PRODUCT_BUNDLE_IDENTIFIER="$bundle" \
