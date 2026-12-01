@@ -68,9 +68,7 @@ flowchart TB
     end
     subgraph ops["Ops add-on (--ops, or with --ios)"]
         o1["qa_dashboard.py<br/>dashboard_url.sh"]
-    end
-    subgraph mac["Optional, macOS host 🍎"]
-        m1["mac_runner.sh<br/>self-hosted runner"]
+        m1["mac_runner.sh 🍎<br/>self-hosted runner"]
     end
     subgraph ios["iOS add-on 📱🍎"]
         direction LR
@@ -80,8 +78,7 @@ flowchart TB
         i4["testflight.sh and friends"]
     end
     ios -->|"uses lanes, lib.sh"| core
-    mac -->|"runs CI that calls"| core
-    ops -->|"reads lane state"| core
+    ops -->|"reads lane state; runner runs CI that calls"| core
 ```
 
 Rules of thumb:

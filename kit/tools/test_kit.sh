@@ -52,7 +52,12 @@ kit oldops update v9.0.2 --force > /dev/null   # the fake old file is a local ed
 check "ops: kept for a kit that had the dashboard in kit/tools" '[ -f "$tmp/oldops/kit/ops/ops.txt" ]'
 project iosops 1; rm -rf "$tmp/iosops/kit/ops"; g -C "$tmp/iosops" add -A; g -C "$tmp/iosops" commit -qm ios || true
 kit iosops update v9.0.2 > /dev/null
-check "ops: kept with kit/ios" '[ -f "$tmp/iosops/kit/ops/ops.txt" ]'
+check "ops: an iOS project that dropped kit/ops stays without it" '[ ! -e "$tmp/iosops/kit/ops" ]'
+project noops 1; rm -rf "$tmp/noops/kit/ops"; g -C "$tmp/noops" add -A; g -C "$tmp/noops" commit -qm ios || true
+kit noops update v9.0.2 --no-ops > /dev/null
+check "ops: --no-ops leaves it out on update" '[ ! -e "$tmp/noops/kit/ops" ] && [ -d "$tmp/noops/kit/ios" ] && [ "$(cat "$tmp/noops/kit/VERSION")" = v9.0.2 ]'
+kit oldops update --no-ops > /dev/null
+check "ops: --no-ops on the same tag removes kit/ops" '[ ! -e "$tmp/oldops/kit/ops" ] && [ -d "$tmp/oldops/kit/tools" ]'
 
 # contribute from a project without ios keeps dev-kit's kit/ios.
 project edit 0

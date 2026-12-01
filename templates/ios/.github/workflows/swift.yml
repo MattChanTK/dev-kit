@@ -5,7 +5,7 @@
 # same git note, so a same-tree retry is skipped.
 # Runs on GitHub-hosted by default: ubuntu-latest for the gate and verdict, the xcode-27 image
 # (iOS 27.2 SDK) for the Mac checks. Private repo with the Actions variable KIT_MAC_RUNNER (set by
-# kit/tools/mac_runner.sh register): every job runs on your self-hosted Mac; jobs wait while it sleeps.
+# kit/ops/mac_runner.sh register): every job runs on your self-hosted Mac; jobs wait while it sleeps.
 # A PR with the `ci-on-github` label (adding it restarts the check) runs on GitHub-hosted.
 # Public repos always run on GitHub-hosted. No signing, no upload.
 #

@@ -18,7 +18,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 
 - **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>`. Adds `kit/` (core only), plus `AGENTS.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json`, `.gemini/settings.json` where missing. `--ops` also adds `kit/ops/` (QA dashboard). iOS app: `--ios` also adds `kit/ios/` and `kit/ops/`, the `templates/ios/` files and an iOS section in AGENTS.md.
 - **Agent rules, one copy:** the rules live in `AGENTS.md`, which Antigravity, Codex, Cursor and most agents read. `CLAUDE.md` is a symlink to it (Claude Code), and `.gemini/settings.json` sets `context.fileName` to `AGENTS.md` (Gemini CLI). No `GEMINI.md`: Antigravity loads it on top of AGENTS.md, so a copy or link would load the rules twice. `kit/tools/agent_rules.sh` sets this up (moves an existing CLAUDE.md to AGENTS.md); `--check` is part of `check.sh`. Edit AGENTS.md only.
-- **Upgrade:** in the project, `kit/tools/kit.sh status` then `kit/tools/kit.sh update [tag]`. Refuses when kit/ has unsent local edits. Keeps `kit/ios/` and `kit/ops/` only where they already exist (`kit/ops/` also for iOS projects and kits from before v1.1.0).
+- **Upgrade:** in the project, `kit/tools/kit.sh status` then `kit/tools/kit.sh update [tag]`. Refuses when kit/ has unsent local edits. Keeps `kit/ios/` and `kit/ops/` only where they already exist (`kit/ops/` is also added for kits from before v1.1.0); `--no-ops` leaves it out.
 - **Contribute:** fix in the project's kit/, then `kit/tools/kit.sh contribute <branch>` pushes a dev-kit branch based on the pinned tag. Open a PR here; after merge, tag a release.
 - **Release:** in the PR, bump `kit/VERSION` and add a `## vX.Y.Z` entry at the top of CHANGELOG.md. On merge, CI runs the kit tests on Linux and macOS, then its `release` job tags it and makes a GitHub release (no tag if either is red; manual fallback: Actions > release > Run workflow). Semver: patch = fix, minor = new tool or option, major = a change a project must act on (renamed setting, moved file).
 
@@ -39,18 +39,19 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/protect_main.sh` | apply a branch ruleset: block deletion and force-push, require the checks in `KIT_REQUIRED_CHECKS`, block direct pushes, no bypass. Dry-run default; `--apply` writes. Never weakens an existing kit ruleset. On HTTP 403, says this plan does not enforce rulesets. The default list is `tests` and `swift ready` (iOS); a project without the add-on must set `KIT_REQUIRED_CHECKS=tests` |
 | `kit/tools/lint_ops.py` | bash 3.2 empty-array expansions (the bash macOS ships), changelog date headings (optional colon), self-hosted workflow steps outside `lane.sh`, and for iOS projects unguarded `xcodebuild` / `simctl` / `check_layouts.sh`. Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER` |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
-| `kit/tools/mac_runner.sh` | optional self-hosted Mac runner for a private repo (macOS host only; see below) |
+| `kit/tools/runner_guard.sh` | push.sh's guard: refuse a push from a checkout whose repo has a self-hosted runner here and is not private |
 | `templates/core/` | `tests.yml` workflow, AGENTS.md rules (caveman talk, short sessions, worktrees, merge gate), `.gemini/settings.json`, docs skeleton, kit.env.example |
-| `templates/daily/` | Opt-in `daily-data.yml`: a daily run's keyed data (admin API, TestFlight) made on the self-hosted runner as a scrubbed artifact ([guide: daily bot](docs/guide/daily-bot.md)) |
 | `templates/claude-user-settings.example.json` | `~/.claude/settings.json` autoMode soft_deny + environment pattern |
 | `docs/guide/` | the guide: install, session flow, lanes, QA, CI, releases, daily bot, troubleshooting (Mermaid diagrams) |
 
 ## What's inside: ops add-on (`--ops`, or with `--ios`)
-One machine shared by parallel sessions and CI: a status page. Lanes stay in core.
+One machine shared by parallel sessions and CI. Lanes and the runner push guard stay in core. Several projects on one machine need it in only one of them: the dashboard shows every kit repo's lanes and PRs. Drop it with `kit/tools/kit.sh update --no-ops`.
 
 | Path | What |
 |---|---|
 | `kit/ops/qa_dashboard.py`, `dashboard_url.sh` | token-gated LAN page: lane holders and waiters (who started each: GitHub job link, Claude session or terminal; tap a row for its log), log tails, load, open PRs (one list over every recently active repo of yours that uses dev-kit, or over `KIT_DASHBOARD_REPOS`). macOS only: swap, booted simulators (with Xcode), auto-start as a LaunchAgent |
+| `kit/ops/mac_runner.sh` | optional self-hosted Mac runner for a private repo: register, enable, remove, audit (macOS host only; [guide: CI](docs/guide/ci.md)) |
+| `templates/ops/` | Opt-in `daily-data.yml`: a daily run's keyed data (admin API, TestFlight) made on the self-hosted runner as a scrubbed artifact ([guide: daily bot](docs/guide/daily-bot.md)) |
 
 ## What's inside: iOS add-on (`--ios` only; needs a Mac with Xcode)
 | Path | What |

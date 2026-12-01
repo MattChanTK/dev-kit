@@ -1,10 +1,11 @@
 # Changelog
 
 ## v1.1.0 (2026-12-01)
-- New **ops add-on** `kit/ops/`: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`, tests) moved out of core, so a project with no shared machine doesn't carry it (~1,550 lines). Lanes, `mac_runner.sh` (push.sh's runner guard needs it) and the `lint_ops` lane check stay in core.
-- `./install.sh <repo> --ops` adds it; `--ios` implies it. `kit.sh update` keeps `kit/ops/` where it was, in iOS projects, and in kits from before v1.1.0 that had the dashboard in `kit/tools/`. `kit.sh status`/`contribute` treat a missing `kit/ops/` like a missing `kit/ios/`.
-- Stubs at `kit/tools/qa_dashboard.py` and `kit/tools/dashboard_url.sh` run the new ones (a LaunchAgent installed from the old path keeps working). They go in v1.2.0.
-- Upgrade: `kit/tools/kit.sh update v1.1.0`, `kit/tools/check.sh`. Then replace `kit/tools/qa_dashboard.py` / `dashboard_url.sh` with `kit/ops/...` in your CLAUDE.md and docs, and on the dashboard machine run `python3 kit/ops/qa_dashboard.py --install-launchagent` once.
+- New **ops add-on** `kit/ops/` (one machine shared by sessions and CI), out of core: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`) and the self-hosted runner tool (`mac_runner.sh`: register, enable, remove, audit), with their tests. `templates/daily/` is now `templates/ops/`. About 1,800 lines out of core.
+- Core keeps lanes, the `lint_ops` lane check and the push guard: new `kit/tools/runner_guard.sh` (what `mac_runner.sh check-here` did; `push.sh` calls it; tested in core).
+- `./install.sh <repo> --ops` adds it; `--ios` implies it. `kit.sh update` keeps `kit/ops/` where it is and adds it to kits from before v1.1.0 (dashboard in `kit/tools/`). `kit.sh update [tag] --no-ops` leaves it out (also on the same tag: removes it). Several projects on one machine need it in only one: the dashboard shows every kit repo. `status`/`contribute` treat a missing `kit/ops/` like a missing `kit/ios/`.
+- Stubs at `kit/tools/qa_dashboard.py`, `dashboard_url.sh` and `mac_runner.sh` run the new ones (a LaunchAgent installed from the old path keeps working). They go in v1.2.0.
+- Upgrade: `kit/tools/kit.sh update v1.1.0` (add `--no-ops` if this project doesn't run the dashboard or manage runners), `kit/tools/check.sh`. Replace `kit/tools/qa_dashboard.py`, `dashboard_url.sh`, `mac_runner.sh` with `kit/ops/...` in your AGENTS.md, docs and workflow comments. On the dashboard machine run `python3 kit/ops/qa_dashboard.py --install-launchagent` once.
 
 ## v1.0.1 (2026-12-01)
 - `kit/tools/check.sh` runs the kit's self-tests only when `kit/` changed: a kit bump or kit edit on this branch (diff against the merge base with `origin/KIT_MAIN_BRANCH`), uncommitted or untracked kit files, or no base to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS; this saves ~25 s per check in every project. Decision in new `kit/tools/kit_selftest.sh` (tested). `KIT_SELFTEST=1` forces, `KIT_SELFTEST=0` skips. Inside dev-kit they always run.
