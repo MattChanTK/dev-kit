@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.6.3 (2026-12-01)
 - `kit/tools/test_kit.sh`: the `kit.sh contribute` check sets a dummy git identity. CI runners have none, so the commit failed (`Author identity unknown`) since v0.6.2 ran self-tests in a clean env.
 - `docs/DAILY_BOT.md`: how a daily maintenance agent works on a kit repo (kit step, `check.sh` in-session; iOS add-on: Swift checks only via the Mac runner, label race) and lessons from a running project. No prompt template: each project keeps its own.
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
-
+- README: core vs iOS add-on. Core runs on macOS or Linux; a plain install has no `kit/ios/`; agents ignore iOS/Mac lines without it. Tools table split; macOS-only parts marked. Projects without iOS set `KIT_REQUIRED_CHECKS=tests`.
+- Upgrade: optional, `kit/tools/kit.sh update v0.6.3`.
 
 ## v0.6.2 (2026-11-29)
 - `kit/tools/run_kit_test.sh`: run a kit self-test in a clean environment (`env -i` with PATH, HOME, TMPDIR, LANG, and `KIT_NO_ENV=1`). A project's `kit.env` and other inherited `KIT_*` cannot change the tests. `kit/tools/check.sh` uses it for every kit self-test. Apps that also run those tests should call the same script. Tests: `kit/tools/test_run_kit_test.sh`.
