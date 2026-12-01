@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.4 (2026-12-01)
+- `qa_dashboard.py --install-launchagent` / `--uninstall-launchagent` refuse to run as root (sudo) and print how to clean up a sudo run. As root, `launchctl bootstrap gui/0` fails ("Domain does not support specified action") and the plist and config files end up root-owned.
+- Upgrade: `kit/tools/kit.sh update v0.7.4`.
+
 ## v0.7.3 (2026-12-01)
 - `templates/daily/.github/workflows/daily-data.yml` (opt-in, not installed by default): the daily run's keyed data on the self-hosted runner. It runs the project's `tools/daily_data.sh <out>` and uploads a scrubbed digest as a 2-day artifact for the cloud run. Keys stay on the machine.
 - `docs/DAILY_BOT.md`: Mac data via that job instead of device folders or Remote Control (scheduled runs get neither reliably). Allow `*.blob.core.windows.net` for artifact downloads. Real DAU when the server has a seen time. Seed the state file before the first run. Auto mode may block a scheduled run's merges until the owner types "merge N" in its thread.

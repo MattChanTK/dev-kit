@@ -635,6 +635,16 @@ def launchagent_plist(port, ldir, qa_logs):
             "StandardOutPath": logfile, "StandardErrorPath": logfile}
 
 
+def refuse_root(euid=None):
+    """The LaunchAgent is per-user: as root (sudo) launchctl targets root's session and files end up root-owned."""
+    if (os.geteuid() if euid is None else euid) != 0:
+        return False
+    sys.stderr.write("qa_dashboard.py: don't use sudo for the LaunchAgent; run it as yourself.\n"
+                     "If a sudo run already wrote files: sudo rm %s; sudo chown -R \"$(whoami)\" %s\n"
+                     % (plist_path(), config_dir()))
+    return True
+
+
 def install_launchagent(port, dry_run):
     data = plistlib.dumps(launchagent_plist(port, lane_dir(), log_dir()))
     if dry_run:
@@ -666,6 +676,8 @@ def main(argv=None):
     ap.add_argument("--uninstall-launchagent", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="with --install-launchagent: print the plist only")
     args = ap.parse_args(argv)
+    if (args.install_launchagent or args.uninstall_launchagent) and refuse_root():
+        return 2
     if args.install_launchagent:
         return install_launchagent(args.port, args.dry_run)
     if args.uninstall_launchagent:

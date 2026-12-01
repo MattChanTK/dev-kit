@@ -272,6 +272,14 @@ def log_field():
     write_meta(me, "heavy", "running")
     return ok and status()["lanes"]["heavy"]["holders"][0]["log"] is None
 test("holder names its log file; no paths", log_field)
+
+
+def root_refused():
+    import contextlib, io
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        refused = qd.refuse_root(0)
+    return refused and "sudo" in err.getvalue() and qd.refuse_root(501) is False
+test("LaunchAgent install refuses root (sudo)", root_refused)
 test("newest log is selected and its tail is scrubbed",
      lambda: (lambda l: l["selected"] == "new.log" and "line1" in l["tail"] and "sk-or" not in l["tail"]
               and "example.com" not in l["tail"])(status()["logs"]))
