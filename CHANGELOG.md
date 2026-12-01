@@ -2,7 +2,8 @@
 
 ## v1.1.1 (2026-12-01)
 - `kit/tools/test_lint_repo.py`: the dev-kit-only check (workflow templates run every Mac step in a lane) now keys on `templates/core/`, not any `templates/` folder. A project with its own `templates/` folder (for example app content) failed this self-test after a kit bump.
-- Upgrade: `kit/tools/kit.sh update v1.1.1`.
+- `kit/ios/mac_pass.sh`: optional reuse hooks in kit.env, so a project with its own pass stamps can drop its fork. `KIT_MAC_PASS_REUSE_TESTS` (exit 0: tests already passed on this tree; its one line is shown), `KIT_MAC_PASS_REUSE_DEBUG` (exit 0: Debug build already passed), `KIT_MAC_PASS_AFTER_DEBUG` (runs after a Debug build passes here). Unset = same as before. New test `kit/ios/test_mac_pass.sh` (in `check.sh`): dirty tree refused, note pushed, failing tests stop it, each hook.
+- Upgrade: `kit/tools/kit.sh update v1.1.1`. Optional: set the `KIT_MAC_PASS_*` hooks.
 
 ## v1.1.0 (2026-12-01)
 - New **ops add-on** `kit/ops/` (one machine shared by sessions and CI), out of core: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`) and the self-hosted runner tool, renamed `setup_mac_runner.sh` (register, enable, remove, audit), with their tests. `templates/daily/` is now `templates/ops/`. About 1,800 lines out of core.

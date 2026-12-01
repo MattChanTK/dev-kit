@@ -69,7 +69,7 @@ flowchart TB
 ```
 
 Two ways to get a pass:
-1. On a clean Mac checkout of the PR head, run `kit/ios/mac_pass.sh`. It runs `KIT_TEST_CMD` and an unsigned Debug build, then pushes a git note (`refs/notes/mac-pass`) for that tree. Then add the `run-swift-checks` label: the gate sees the note and skips the Mac job.
+1. On a clean Mac checkout of the PR head, run `kit/ios/mac_pass.sh`. It runs `KIT_TEST_CMD` and an unsigned Debug build, then pushes a git note (`refs/notes/mac-pass`) for that tree. A project with its own pass stamps can skip work already done on that tree: `KIT_MAC_PASS_REUSE_TESTS`, `KIT_MAC_PASS_REUSE_DEBUG` and `KIT_MAC_PASS_AFTER_DEBUG` in kit.env. Then add the `run-swift-checks` label: the gate sees the note and skips the Mac job.
 2. Add `run-swift-checks` without a note: the Mac job runs once.
 
 A later push needs the label re-added or a new mac pass. Add the label once, after the push, as its own step (pushing and labelling at the same moment can leave a cancelled run). `ci-on-github` runs on GitHub-hosted, where Swift tests are skipped, so it never counts as a Swift pass.
