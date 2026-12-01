@@ -28,7 +28,7 @@ project() {
     cp -R "$tmp/x-$1/kit" "$p/kit"; [ "$2" = 1 ] || rm -rf "$p/kit/ios"
     g -C "$p" add -A; g -C "$p" commit -qm init
 }
-kit() { (cd "$tmp/$1" && env KIT_NO_ENV=1 KIT_REMOTE="$dk" kit/tools/kit.sh "${@:2}"); }
+kit() { (cd "$tmp/$1" && env KIT_NO_ENV=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com KIT_REMOTE="$dk" kit/tools/kit.sh "${@:2}"); }
 
 project plain 0
 out=$(kit plain status)
