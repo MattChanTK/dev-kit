@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1 (2026-12-01)
+- `kit/tools/check.sh` runs the kit's self-tests only when `kit/` changed: a kit bump or kit edit on this branch (diff against the merge base with `origin/KIT_MAIN_BRANCH`), uncommitted or untracked kit files, or no base to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS; this saves ~25 s per check in every project. Decision in new `kit/tools/kit_selftest.sh` (tested). `KIT_SELFTEST=1` forces, `KIT_SELFTEST=0` skips. Inside dev-kit they always run.
+- `kit/tools/test_protected_checkout.sh` now runs in `check.sh` (it was never run). `test_lane.sh`'s lane allowlist loses 16 names of scripts that are not in `kit/tools` (one project's own tools, never scanned).
+- Docs: `docs/DAILY_BOT.md` folded into `docs/guide/daily-bot.md`; README's Mac runner setup moved to `docs/guide/ci.md`.
+- Upgrade: `kit/tools/kit.sh update v1.0.1`, `kit/tools/check.sh` (runs the kit tests once, since kit/ changed). Nothing else to do.
 ## v1.0.0 (2026-12-01)
 - Agent rules in one file any agent reads. `templates/core/CLAUDE.md` is now `templates/core/AGENTS.md` (and `templates/ios/AGENTS.ios.md`). `CLAUDE.md` is a symlink to AGENTS.md for Claude Code. New `templates/core/.gemini/settings.json` points Gemini CLI at AGENTS.md. Antigravity, Codex and Cursor read AGENTS.md directly. No GEMINI.md: Antigravity loads AGENTS.md and GEMINI.md both (rules stack), so a second copy or link would put the rules in the prompt twice.
 - New `kit/tools/agent_rules.sh [repo]`: moves an existing CLAUDE.md to AGENTS.md (`git mv` when tracked) and links CLAUDE.md to it. Never deletes rules: a real CLAUDE.md next to AGENTS.md, or any GEMINI.md, is left alone with a note to merge it. `--check` only reports. `install.sh` runs it; `check.sh` runs `--check` in any repo with AGENTS.md or CLAUDE.md, so a project fails its check until it has moved.
