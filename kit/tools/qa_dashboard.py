@@ -703,7 +703,7 @@ PAGE = """<!doctype html>
 padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 24px max(12px,env(safe-area-inset-left))}
 h1{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 8px}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .card{background:var(--card);border-radius:12px;padding:12px;overflow:hidden}
 .row{padding:6px 0;border-top:1px solid #262a33}.row:first-of-type{border-top:0}
 .cmd{font:12px ui-monospace,Menlo,monospace;word-break:break-all}.dim{color:var(--dim);font-size:12px}
@@ -713,7 +713,7 @@ pre{margin:8px 0 0;max-height:55vh;overflow:auto;background:#0b0d10;border-radiu
 select{width:100%;font-size:15px;background:#0b0d10;color:var(--fg);border:1px solid #262a33;border-radius:8px;padding:6px}
 #stale{font-size:12px}.desc{margin:-4px 0 8px}.stack{display:flex;flex-direction:column;gap:12px;min-width:0}.pick{cursor:pointer}.pick:hover,.sel{background:#20242d;border-radius:6px}.scroll{max-height:72vh;overflow-y:auto;overscroll-behavior:contain}
 .card.top,.stack .card{display:flex;flex-direction:column}
-@media (min-width:1000px){.top{height:380px}.top .scroll{flex:1;min-height:0;max-height:none}.grow{flex:1;min-height:0}}
+@media (min-width:1000px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.top{height:380px}.top .scroll{flex:1;min-height:0;max-height:none}.grow{flex:1;min-height:0}}
 </style></head><body>
 <h1><span>__TITLE__</span><span id="stale" class="dim">loading…</span></h1>
 <div class="grid">

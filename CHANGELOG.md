@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.4 (2026-12-01)
+- QA dashboard: three even columns on wide screens (one column below 1000 px). The old auto-fit grid left an empty fourth column on a wide window, kept open by the full-width Logs card.
+- Upgrade: `kit/tools/kit.sh update v0.7.4`, then `python3 kit/tools/qa_dashboard.py --install-launchagent` (no sudo).
+
 ## v0.7.3 (2026-12-01)
 - `templates/daily/.github/workflows/daily-data.yml` (opt-in, not installed by default): the daily run's keyed data on the self-hosted runner. It runs the project's `tools/daily_data.sh <out>` and uploads a scrubbed digest as a 2-day artifact for the cloud run. Keys stay on the machine.
 - `docs/DAILY_BOT.md`: Mac data via that job instead of device folders or Remote Control (scheduled runs get neither reliably). Allow `*.blob.core.windows.net` for artifact downloads. Real DAU when the server has a seen time. Seed the state file before the first run. Auto mode may block a scheduled run's merges until the owner types "merge N" in its thread.
