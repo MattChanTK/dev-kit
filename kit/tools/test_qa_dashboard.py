@@ -433,7 +433,7 @@ def lane_env(d):
     return env
 
 
-def wait_file(pred, seconds=20):   # generous: a busy Mac runner can take seconds to start python
+def wait_file(pred, seconds=5):
     end = time.time() + seconds
     while time.time() < end:
         got = pred()
@@ -471,7 +471,7 @@ def lane_meta_lifecycle():
     gone_after = wait_file(lambda: metas(d) == {} or None)
     parts = {"holder meta": bool(held and held["state"] == "running" and held["lane"] == "heavy"
                                  and held["slot"] == "heavy" and held["started_at"] and held["queued_at"]
-                                 and "branch" in held and held["cwd"] == HERE and sys.executable in held["command"]),
+                                 and "branch" in held and os.path.realpath(held["cwd"]) == os.path.realpath(HERE) and sys.executable in held["command"]),
              "waiter meta": bool(waiting),
              "view holders": [h["pid"] for h in view["heavy"]["holders"]] == [hold.pid],
              "view waiters": [w["pid"] for w in view["heavy"]["waiters"]] == [wait.pid],
