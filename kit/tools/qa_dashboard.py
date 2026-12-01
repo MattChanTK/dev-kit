@@ -711,14 +711,16 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}a{color:var(--acc);text-decoration:none}
 pre{margin:8px 0 0;max-height:55vh;overflow:auto;background:#0b0d10;border-radius:8px;padding:8px;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 select{width:100%;font-size:15px;background:#0b0d10;color:var(--fg);border:1px solid #262a33;border-radius:8px;padding:6px}
-#stale{font-size:12px}.desc{margin:-4px 0 8px}.stack{display:flex;flex-direction:column;gap:12px;min-width:0}.pick{cursor:pointer}.pick:hover,.sel{background:#20242d;border-radius:6px}.scroll{max-height:45vh;overflow-y:auto;overscroll-behavior:contain}
+#stale{font-size:12px}.desc{margin:-4px 0 8px}.stack{display:flex;flex-direction:column;gap:12px;min-width:0}.pick{cursor:pointer}.pick:hover,.sel{background:#20242d;border-radius:6px}.scroll{max-height:72vh;overflow-y:auto;overscroll-behavior:contain}
+.card.top,.stack .card{display:flex;flex-direction:column}
+@media (min-width:1000px){.top{height:min(72vh,860px)}.top .scroll{flex:1;min-height:0;max-height:none}.grow{flex:1;min-height:0}}
 </style></head><body>
 <h1><span>__TITLE__</span><span id="stale" class="dim">loading…</span></h1>
 <div class="grid">
-<div class="card"><h2>Heavy lane</h2><div class="dim desc">One run at a time: builds and other big jobs.</div><div class="scroll" id="heavy"></div></div>
-<div class="card"><h2>Light lane</h2><div class="dim desc" id="lightdesc">A few runs at once: tests and quick checks.</div><div class="scroll" id="light"></div></div>
-<div class="stack"><div class="card"><h2>Mac health</h2><div class="scroll" id="health"></div></div>
-<div class="card"><h2>Open PRs</h2><div class="scroll" id="prs"></div></div></div>
+<div class="card top"><h2>Heavy lane</h2><div class="dim desc">One run at a time: builds and other big jobs.</div><div class="scroll" id="heavy"></div></div>
+<div class="card top"><h2>Light lane</h2><div class="dim desc" id="lightdesc">A few runs at once: tests and quick checks.</div><div class="scroll" id="light"></div></div>
+<div class="stack top"><div class="card"><h2>Mac health</h2><div class="scroll" id="health"></div></div>
+<div class="card grow"><h2>Open PRs</h2><div class="scroll" id="prs"></div></div></div>
 <div class="card" style="grid-column:1/-1"><h2>Logs</h2><select id="logsel"></select><pre id="tail"></pre></div>
 </div>
 <script>
