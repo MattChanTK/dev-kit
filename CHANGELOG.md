@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1 (2026-12-01)
+- `kit/tools/test_lint_repo.py`: the dev-kit-only check (workflow templates run every Mac step in a lane) now keys on `templates/core/`, not any `templates/` folder. A project with its own `templates/` folder (for example app content) failed this self-test after a kit bump.
+- Upgrade: `kit/tools/kit.sh update v1.1.1`.
+
 ## v1.1.0 (2026-12-01)
 - New **ops add-on** `kit/ops/` (one machine shared by sessions and CI), out of core: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`) and the self-hosted runner tool, renamed `setup_mac_runner.sh` (register, enable, remove, audit), with their tests. `templates/daily/` is now `templates/ops/`. About 1,800 lines out of core.
 - Core keeps lanes, the `lint_ops` lane check and the push guard: new `kit/tools/runner_guard.sh` (what `mac_runner.sh check-here` did; `push.sh` calls it; tested in core).
