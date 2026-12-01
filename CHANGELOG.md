@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.1 (2026-12-01)
+- `templates/daily/.github/workflows/daily-data.yml` (opt-in, not installed by default): the daily run's keyed data on the self-hosted runner. It runs the project's `tools/daily_data.sh <out>` and uploads a scrubbed digest as a 2-day artifact for the cloud run. Keys stay on the machine.
+- `docs/DAILY_BOT.md`: Mac data via that job instead of device folders or Remote Control (scheduled runs get neither reliably). Allow `*.blob.core.windows.net` for artifact downloads. Real DAU when the server has a seen time. Seed the state file before the first run. Auto mode may block a scheduled run's merges until the owner types "merge N" in its thread.
+- Upgrade: optional, `kit/tools/kit.sh update v0.7.1`. To switch a daily run to the Mac data job, copy the workflow, write `tools/daily_data.sh`, and allow the blob host.
+
 ## v0.7.0 (2026-12-01)
 - `templates/core/.github/workflows/tests.yml`: `check.sh` runs through `kit/tools/lane.sh light`. On a self-hosted runner the CI job now queues with local runs (Claude sessions, terminal) and shows on the QA dashboard. Steps inside that call `lane.sh light` again take no second slot.
 - QA dashboard: each lane row starts with who started it; a GitHub job is a link to its run. One line under each lane title says what it is for (heavy: one run at a time; light: up to N at once).
