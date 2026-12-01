@@ -67,7 +67,9 @@ def worker_walk():
     parent = lambda pid: tree.get(pid, (None, ""))
     return rh.worker_pid(100, parent) == 90 and rh.worker_pid(80, parent) is None
 test("worker pid is the nearest Runner.Worker ancestor", worker_walk)
-test("worker pid outside a runner is None", lambda: rh.worker_pid() is None)
+test("worker pid outside a runner is None",
+     lambda: rh.worker_pid(100, lambda pid: {100: (90, "python3"), 90: (1, "zsh")}.get(pid, (None, ""))) is None)
+test("worker pid of this process is None or alive", lambda: rh.worker_pid() is None or rh.worker_pid() > 1)
 
 
 def cli():
