@@ -5,7 +5,7 @@
 |---|---|---|
 | `templates/core/.github/workflows/tests.yml` | `tests` | secret scan + `check.sh`, in a light lane |
 | 📱 `templates/ios/.github/workflows/swift.yml` | `swift ready` | Swift tests, unsigned Debug (and by dispatch Release and layouts) on a Mac |
-| `templates/daily/.github/workflows/daily-data.yml` | (opt-in) | keyed data for a daily bot, see [Daily bot](daily-bot.md) |
+| `templates/ops/.github/workflows/daily-data.yml` | (opt-in) | keyed data for a daily bot, see [Daily bot](daily-bot.md) |
 
 Make `tests` (and `swift ready` for iOS) required on main: `kit/tools/protect_main.sh --apply`.
 
@@ -24,30 +24,30 @@ flowchart TB
 ```
 
 ## Self-hosted Mac runner (optional, 🍎, private repos only)
-`kit/tools/mac_runner.sh` installs a GitHub Actions runner as a launchd service in `~/actions-runners/<repo>` and sets the repo's `KIT_MAC_RUNNER` variable.
+`kit/ops/setup_mac_runner.sh` installs a GitHub Actions runner as a launchd service in `~/actions-runners/<repo>` and sets the repo's `KIT_MAC_RUNNER` variable.
 
 ```bash
-kit/tools/mac_runner.sh register owner/repo [label]   # install runner + set variable (refuses public repos)
-kit/tools/mac_runner.sh enable owner/repo [label]     # runner already there: set variable only
-kit/tools/mac_runner.sh audit                         # list runners, flag any on a non-private repo
-kit/tools/mac_runner.sh remove owner/repo             # stop, unregister, clear variable
+kit/ops/setup_mac_runner.sh register owner/repo [label]   # install runner + set variable (refuses public repos)
+kit/ops/setup_mac_runner.sh enable owner/repo [label]     # runner already there: set variable only
+kit/ops/setup_mac_runner.sh audit                         # list runners, flag any on a non-private repo
+kit/ops/setup_mac_runner.sh remove owner/repo             # stop, unregister, clear variable
 ```
 Set the variable before the PR that adds the workflow merges, or CI goes to GitHub-hosted.
 
 Set up (on the Mac, in the repo's checkout):
 1. `kit/tools/kit.sh update <latest tag>`.
 2. Runner:
-   - No runner yet: `kit/tools/mac_runner.sh register owner/repo [label]` (label defaults to `mac`). Refuses a repo that is not private; installs the runner as a launchd service in `~/actions-runners/<repo>`; sets `KIT_MAC_RUNNER`.
-   - Runner already in `~/actions-runners/<repo>`: `kit/tools/mac_runner.sh enable owner/repo [label]` (sets the variable only).
+   - No runner yet: `kit/ops/setup_mac_runner.sh register owner/repo [label]` (label defaults to `mac`). Refuses a repo that is not private; installs the runner as a launchd service in `~/actions-runners/<repo>`; sets `KIT_MAC_RUNNER`.
+   - Runner already in `~/actions-runners/<repo>`: `kit/ops/setup_mac_runner.sh enable owner/repo [label]` (sets the variable only).
    - Runner somewhere else (set up by hand): `gh variable set KIT_MAC_RUNNER --repo owner/repo --body <label>`. Its label is in the repo's Settings > Actions > Runners. `audit` won't see it; to fix, remove it on GitHub and `register` again.
 3. Set the variable before step 4 merges, or CI goes to GitHub-hosted.
 4. Copy `templates/core/.github/workflows/tests.yml` (runs `check.sh` in a light lane, so it queues with local runs and shows on the QA dashboard) (and `templates/ios/.github/workflows/swift.yml` for iOS) into `.github/workflows/`, keeping your env values. `kit/tools/check.sh`, commit, PR. That PR's CI should run on the Mac.
 
-Turn off: `kit/tools/mac_runner.sh remove owner/repo`, or delete the variable in Settings > Secrets and variables > Actions (runner stays, CI goes to GitHub-hosted). If the machine is asleep, jobs wait for it.
+Turn off: `kit/ops/setup_mac_runner.sh remove owner/repo`, or delete the variable in Settings > Secrets and variables > Actions (runner stays, CI goes to GitHub-hosted). If the machine is asleep, jobs wait for it.
 
-**Never put a self-hosted runner on a public repo.** A pull request from a fork can change the workflow and run any code on that machine. Guards: `register` refuses non-private repos, `audit` flags them, `push.sh` refuses to push from such a checkout. Before making a repo public, run `mac_runner.sh remove`.
+**Never put a self-hosted runner on a public repo.** A pull request from a fork can change the workflow and run any code on that machine. Guards: `register` refuses non-private repos, `audit` flags them, `push.sh` refuses to push from such a checkout. Before making a repo public, run `setup_mac_runner.sh remove`.
 
-Because CI on the Mac shares the machine with local work, every step of a self-hosted job goes through `lane.sh` (enforced by `lint_ops.py workflows`): `tests` in light, gates in quick, builds in heavy. So CI jobs queue with local runs and show on the dashboard.
+Because CI on the Mac shares the machine with local work, every step of a self-hosted job goes through `lane.sh` (enforced by `lint_repo.py workflows`): `tests` in light, gates in quick, builds in heavy. So CI jobs queue with local runs and show on the dashboard.
 
 Workflows never run `git config --global`: on a self-hosted machine that would change the owner's git identity. They set `GIT_AUTHOR_*` / `GIT_COMMITTER_*` env instead.
 

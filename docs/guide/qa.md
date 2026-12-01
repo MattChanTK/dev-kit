@@ -30,7 +30,7 @@ flowchart LR
 ```
 
 ## QA dashboard
-`kit/tools/qa_dashboard.py` serves a read-only status page on the local network (port 8765). It has no controls.
+`kit/ops/qa_dashboard.py` serves a read-only status page on the local network (port 8765). It has no controls.
 
 ```mermaid
 flowchart LR
@@ -43,8 +43,8 @@ flowchart LR
 
 What it shows: lane holders and waiters (who started each: GitHub job link, agent session or terminal; tap a row for its log), log tails, machine load, and open PRs. Open PRs come from every repo of yours pushed in the last 30 days that has `kit/VERSION`, or from `KIT_DASHBOARD_REPOS` if set.
 
-- Access needs a private token, kept in `~/.config/kit-qa-dashboard/` (chmod 600). `kit/tools/dashboard_url.sh` gives the bookmark URL. Never paste or log the token.
-- 🍎 `python3 kit/tools/qa_dashboard.py --install-launchagent` starts it at login.
+- Access needs a private token, kept in `~/.config/kit-qa-dashboard/` (chmod 600). `kit/ops/dashboard_url.sh` gives the bookmark URL. Never paste or log the token.
+- 🍎 `python3 kit/ops/qa_dashboard.py --install-launchagent` starts it at login.
 
 ## check.sh
 `kit/tools/check.sh` is the one fast-test command: every command in the project's `KIT_CHECKS`, plus the kit's own self-tests (each in a clean env via `run_kit_test.sh`, so a project's `kit.env` can't break them) when `kit/` changed: a kit bump or kit edit on this branch, uncommitted kit files, or no `origin/<main>` to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS, so an unchanged kit/ skips them (one `Kit: self-tests skip …` line). `KIT_SELFTEST=1` forces them, `KIT_SELFTEST=0` skips. One line per suite, failures in full, exit 1 if any failed. It runs freely, on Linux too, and is what CI's `tests` job runs.

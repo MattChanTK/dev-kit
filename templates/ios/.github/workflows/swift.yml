@@ -5,7 +5,7 @@
 # same git note, so a same-tree retry is skipped.
 # Runs on GitHub-hosted by default: ubuntu-latest for the gate and verdict, the xcode-27 image
 # (iOS 27.2 SDK) for the Mac checks. Private repo with the Actions variable KIT_MAC_RUNNER (set by
-# kit/tools/mac_runner.sh register): every job runs on your self-hosted Mac; jobs wait while it sleeps.
+# kit/ops/setup_mac_runner.sh register): every job runs on your self-hosted Mac; jobs wait while it sleeps.
 # A PR with the `ci-on-github` label (adding it restarts the check) runs on GitHub-hosted.
 # Public repos always run on GitHub-hosted. No signing, no upload.
 #
@@ -19,7 +19,7 @@
 # `swift ready` is the one check to make required on main. The workflow has no path filter, so it
 # reports on every PR. Run by hand (workflow_dispatch) it honors a Mac pass for tests and Debug,
 # and can also run an unsigned Release build and the layout check in the same Mac job.
-# Every run: step goes through kit/tools/lane.sh (lint_ops.py workflows checks it), so each job shows on the QA
+# Every run: step goes through kit/tools/lane.sh (lint_repo.py workflows checks it), so each job shows on the QA
 # dashboard and queues with local runs: gate and verdict steps in the quick slots (a few seconds, never blocked by
 # long light runs), tests light, builds and layouts heavy.
 # Timeouts: 10 minutes on a PR (tests and Debug), 15 when a dispatch may include layouts.

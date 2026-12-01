@@ -25,14 +25,17 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
     kit_test $KIT_DIR/tools/test_lane.sh
     kit_test $KIT_DIR/tools/test_qa.sh
     kit_test $KIT_DIR/tools/test_kit.sh
-    kit_test $KIT_DIR/tools/test_mac_runner.sh
+    kit_test $KIT_DIR/tools/test_runner_guard.sh
     kit_test $KIT_DIR/tools/test_protect_main.sh
-    kit_test python3 -I $KIT_DIR/tools/test_lint_ops.py
-    kit_test python3 -I $KIT_DIR/tools/test_qa_dashboard.py
+    kit_test python3 -I $KIT_DIR/tools/test_lint_repo.py
     kit_test python3 -I $KIT_DIR/tools/test_layout_rules.py
     kit_test $KIT_DIR/tools/test_run_kit_test.sh
     kit_test $KIT_DIR/tools/test_protected_checkout.sh
     kit_test $KIT_DIR/tools/test_kit_selftest.sh
+    if [ -d "$KIT_DIR/ops" ]; then
+        kit_test python3 -I $KIT_DIR/ops/test_qa_dashboard.py
+        kit_test $KIT_DIR/ops/test_setup_mac_runner.sh
+    fi
     if [ -d "$KIT_DIR/ios" ]; then
         for t in "$KIT_DIR"/ios/test_*.py; do kit_test python3 -I "$t"; done
         kit_test $KIT_DIR/ios/test_swift_gate.sh
