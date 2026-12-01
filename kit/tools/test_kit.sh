@@ -41,6 +41,19 @@ project mobile 1
 kit mobile update v9.0.1 > /dev/null
 check "with ios: update refreshes kit/ios" '[ "$(cat "$tmp/mobile/kit/ios/addon.txt")" = two ]'
 
+# ops add-on (v0.8.0): kept where it was, or where the old kit had the dashboard in kit/tools/; not added otherwise.
+mkdir -p "$dk/kit/ops"; echo ops > "$dk/kit/ops/ops.txt"; echo v9.0.2 > "$dk/kit/VERSION"
+g -C "$dk" add -A; g -C "$dk" commit -qm three; g -C "$dk" tag v9.0.2
+project plainops 0; rm -rf "$tmp/plainops/kit/ops" "$tmp/plainops/kit/tools/test_qa_dashboard.py"; g -C "$tmp/plainops" commit -qam "no ops" || true
+kit plainops update v9.0.2 > /dev/null
+check "ops: not added to a plain project" '[ ! -e "$tmp/plainops/kit/ops" ]'
+project oldops 0; rm -rf "$tmp/oldops/kit/ops"; touch "$tmp/oldops/kit/tools/test_qa_dashboard.py"; g -C "$tmp/oldops" add -A; g -C "$tmp/oldops" commit -qm old
+kit oldops update v9.0.2 --force > /dev/null   # the fake old file is a local edit here
+check "ops: kept for a kit that had the dashboard in kit/tools" '[ -f "$tmp/oldops/kit/ops/ops.txt" ]'
+project iosops 1; rm -rf "$tmp/iosops/kit/ops"; g -C "$tmp/iosops" add -A; g -C "$tmp/iosops" commit -qm ios || true
+kit iosops update v9.0.2 > /dev/null
+check "ops: kept with kit/ios" '[ -f "$tmp/iosops/kit/ops/ops.txt" ]'
+
 # contribute from a project without ios keeps dev-kit's kit/ios.
 project edit 0
 touch "$tmp/edit/CLAUDE.local.md"
@@ -61,6 +74,10 @@ if [ -f "$root/../install.sh" ]; then
     check "install: no kit/ios without --ios" '[ -d "$tmp/i1/kit/tools" ] && [ ! -e "$tmp/i1/kit/ios" ]'
     "$src/install.sh" "$tmp/i2" --ios > /dev/null
     check "install --ios: has kit/ios" '[ -f "$tmp/i2/kit/ios/addon.txt" ]'
+    check "install: no kit/ops without --ops" '[ ! -e "$tmp/i1/kit/ops" ]'
+    mkdir -p "$src/kit/ops"; echo ops > "$src/kit/ops/ops.txt"; mkdir -p "$tmp/i3"; g -C "$tmp/i3" init -q
+    "$src/install.sh" "$tmp/i3" --ops > /dev/null
+    check "install --ops: has kit/ops, no kit/ios" '[ -f "$tmp/i3/kit/ops/ops.txt" ] && [ ! -e "$tmp/i3/kit/ios" ]'
 fi
 
 if [ $fails -eq 0 ]; then echo "PASS $checks kit.sh checks"; else echo "FAIL $fails of $checks kit.sh checks"; exit 1; fi

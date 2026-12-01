@@ -34,7 +34,7 @@ Ask first: push, deploy, anything that calls a paid API, anything that changes l
 
 ## QA
 `kit/tools/qa.sh` is the single QA entry point: `smoke` (dev, dirty OK), `pr N` (one PR in a temp worktree), `batch N…` (stack PRs, layout check if UI changed), `release NAME` (GO or NO-GO). Commands come from kit.env (KIT_QA_*). `--print-plan` shows the steps. It never merges, pushes to main, uploads or calls paid APIs.
-Every heavy or light run takes a `kit/tools/lane.sh` slot, so parallel sessions queue instead of overloading the machine. Logs go to ~/qa-logs; the QA dashboard (`kit/tools/qa_dashboard.py`, `kit/tools/dashboard_url.sh`) shows lanes, logs and open PRs. Never paste or log its token.
+Every heavy or light run takes a `kit/tools/lane.sh` slot, so parallel sessions queue instead of overloading the machine. Logs go to ~/qa-logs; the QA dashboard (`kit/ops/qa_dashboard.py`, `kit/ops/dashboard_url.sh`) shows lanes, logs and open PRs. Never paste or log its token.
 A layout-check failure (missing dump, timeout) is real: bring it to {{OWNER}}, don't rerun.
 
 ## Docs (keep them in this shape)

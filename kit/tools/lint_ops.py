@@ -13,7 +13,7 @@
 Prints one line per finding and exits 1 if any are found.
 
 Settings (kit.env), all optional:
-  KIT_LINT_SHELL_DIRS        space-separated dirs of .sh files (default: tools kit/tools kit/ios)
+  KIT_LINT_SHELL_DIRS        space-separated dirs of .sh files (default: tools kit/tools kit/ios kit/ops)
   KIT_LINT_HEAVY_ALLOW       extra relative paths that may call the real binaries
   KIT_LINT_CHANGELOG         path of the changelog (default: docs/CHANGELOG.md; skipped if missing)
   KIT_LINT_CHANGELOG_POINTER text that must appear in the changelog preamble (unset: no check)
@@ -26,7 +26,7 @@ import sys
 # This file lives at <project>/kit/tools/lint_ops.py.
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-DEFAULT_SHELL_DIRS = "tools kit/tools kit/ios"
+DEFAULT_SHELL_DIRS = "tools kit/tools kit/ios kit/ops"
 
 HEAVY_ALLOWLIST = {
     "kit/ios/xcodebuild.sh",

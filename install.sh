@@ -1,17 +1,20 @@
 #!/bin/bash
 # Add dev-kit to a repo: copies kit/ (pinned to this checkout's tag) and, only where missing, the starter docs and settings.
-#   ./install.sh <path to target repo> [--ios]
+#   ./install.sh <path to target repo> [--ios] [--ops]
+# --ops: kit/ops/ (QA dashboard). --ios implies it.
 # Never overwrites a file that is already there. Commits nothing. Later upgrades: kit/tools/kit.sh update.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
-dst=${1:?usage: ./install.sh <target repo> [--ios]}
-ios=0; [ "${2:-}" = --ios ] && ios=1
+dst=${1:?usage: ./install.sh <target repo> [--ios] [--ops]}
+ios=0; ops=0
+for a in "${@:2}"; do case "$a" in --ios) ios=1; ops=1 ;; --ops) ops=1 ;; *) echo "unknown option $a"; exit 2 ;; esac; done
 [ -d "$dst/.git" ] || [ -f "$dst/.git" ] || { echo "$dst is not a git repo"; exit 1; }
 tag=$(git -C "$src" describe --tags --exact-match 2>/dev/null || true)
 [ -n "$tag" ] || { echo "Check out a release tag first (git checkout vX.Y.Z)"; exit 1; }
 [ ! -e "$dst/kit" ] || { echo "$dst/kit exists; use kit/tools/kit.sh update"; exit 1; }
 cp -R "$src/kit" "$dst/kit"; find "$dst/kit" -name __pycache__ -prune -exec rm -rf {} +
 [ $ios -eq 1 ] || rm -rf "$dst/kit/ios"
+[ $ops -eq 1 ] || rm -rf "$dst/kit/ops"
 echo "$tag" > "$dst/kit/VERSION"
 added=()
 while IFS= read -r f; do

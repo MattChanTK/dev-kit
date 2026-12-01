@@ -5,7 +5,8 @@
 git clone https://github.com/MattChanTK/dev-kit && cd dev-kit
 git checkout vX.Y.Z                 # always a release tag
 ./install.sh ../my-repo             # core only
-./install.sh ../my-repo --ios       # core + iOS add-on 📱
+./install.sh ../my-repo --ops       # core + ops add-on (QA dashboard)
+./install.sh ../my-repo --ios       # core + ops + iOS add-on 📱
 ```
 `install.sh` copies `kit/`, writes the tag to `kit/VERSION`, and adds starter files only where missing (it never overwrites). It commits nothing. Then fill the `{{...}}` placeholders in `CLAUDE.md` and `kit.env`, run `kit/tools/check.sh`, and commit.
 

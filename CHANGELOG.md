@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0 (2026-12-01)
+- New **ops add-on** `kit/ops/`: the QA dashboard (`qa_dashboard.py`, `dashboard_url.sh`, tests) moved out of core, so a project with no shared machine doesn't carry it (~1,550 lines). Lanes, `mac_runner.sh` (push.sh's runner guard needs it) and the `lint_ops` lane check stay in core.
+- `./install.sh <repo> --ops` adds it; `--ios` implies it. `kit.sh update` keeps `kit/ops/` where it was, in iOS projects, and in kits from before v0.8.0 that had the dashboard in `kit/tools/`. `kit.sh status`/`contribute` treat a missing `kit/ops/` like a missing `kit/ios/`.
+- Stubs at `kit/tools/qa_dashboard.py` and `kit/tools/dashboard_url.sh` run the new ones (a LaunchAgent installed from the old path keeps working). They go in v0.9.0.
+- Upgrade: `kit/tools/kit.sh update v0.8.0`, `kit/tools/check.sh`. Then replace `kit/tools/qa_dashboard.py` / `dashboard_url.sh` with `kit/ops/...` in your CLAUDE.md and docs, and on the dashboard machine run `python3 kit/ops/qa_dashboard.py --install-launchagent` once.
+
 ## v0.7.6 (2026-12-01)
 - `kit/tools/check.sh` runs the kit's self-tests only when `kit/` changed: a kit bump or kit edit on this branch (diff against the merge base with `origin/KIT_MAIN_BRANCH`), uncommitted or untracked kit files, or no base to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS; this saves ~25 s per check in every project. Decision in new `kit/tools/kit_selftest.sh` (tested). `KIT_SELFTEST=1` forces, `KIT_SELFTEST=0` skips. Inside dev-kit they always run.
 - `kit/tools/test_protected_checkout.sh` now runs in `check.sh` (it was never run). `test_lane.sh`'s lane allowlist loses 16 names of scripts that are not in `kit/tools` (one project's own tools, never scanned).

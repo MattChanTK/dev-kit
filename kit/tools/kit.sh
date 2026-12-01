@@ -12,16 +12,19 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/kit.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
 
 latest_tag() { git ls-remote --tags --refs "$remote" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1; }
 fetch_tag() { git clone -q --depth 1 --branch "$1" "$remote" "$tmp/dk" 2>/dev/null || { echo "Can't fetch $1 from $remote"; exit 1; }; }
-# copy_kit <from> <to>: replace folder <to> with <from>, without __pycache__. Add-on kit/ios/ only if <to> already had it.
+# copy_kit <from> <to>: replace folder <to> with <from>, without __pycache__. Add-ons only where <to> had them:
+# kit/ios/; kit/ops/ (also kept for kit/ios/ and for kits from before v0.8.0, whose dashboard was in kit/tools/).
 copy_kit() {
-    local had_ios=0; [ -d "$2/ios" ] && had_ios=1
+    local had_ios=0 had_ops=0; [ -d "$2/ios" ] && had_ios=1
+    if [ -d "$2/ops" ] || [ -d "$2/ios" ] || [ -f "$2/tools/test_qa_dashboard.py" ]; then had_ops=1; fi
     rm -rf "$2"; cp -R "$1" "$2"; find "$2" -name __pycache__ -prune -exec rm -rf {} +
     [ $had_ios -eq 1 ] || rm -rf "$2/ios"
+    [ $had_ops -eq 1 ] || rm -rf "$2/ops"
 }
 # local_edits: files in kit/ that differ from the pinned tag (needs the tag fetched into $tmp/dk).
-# A project without kit/ios/ (installed without --ios) is not a local edit.
+# A project without kit/ios/ or kit/ops/ (add-on not installed) is not a local edit.
 local_edits() {
-    local ex=(--exclude=__pycache__ --exclude=VERSION); [ -d "$KIT_DIR/ios" ] || ex+=(--exclude=ios)
+    local ex=(--exclude=__pycache__ --exclude=VERSION); [ -d "$KIT_DIR/ios" ] || ex+=(--exclude=ios); [ -d "$KIT_DIR/ops" ] || ex+=(--exclude=ops)
     diff -rq "${ex[@]+"${ex[@]}"}" "$tmp/dk/kit" "$KIT_DIR" | sed "s|$tmp/dk/||; s|$(pwd)/||" || true
 }
 
@@ -49,9 +52,11 @@ contribute)
     fetch_tag "$pinned"; edits=$(local_edits)
     [ -n "$edits" ] || { echo "no local edits to contribute"; exit 0; }
     keep=$(cat "$tmp/dk/kit/VERSION")
-    [ -d "$KIT_DIR/ios" ] || [ ! -d "$tmp/dk/kit/ios" ] || mv "$tmp/dk/kit/ios" "$tmp/ios"   # project without the add-on: keep dev-kit's copy
+    for a in ios ops; do   # project without an add-on: keep dev-kit's copy
+        [ -d "$KIT_DIR/$a" ] || [ ! -d "$tmp/dk/kit/$a" ] || mv "$tmp/dk/kit/$a" "$tmp/$a"
+    done
     copy_kit "$KIT_DIR" "$tmp/dk/kit"; echo "$keep" > "$tmp/dk/kit/VERSION"
-    [ ! -d "$tmp/ios" ] || mv "$tmp/ios" "$tmp/dk/kit/ios"
+    for a in ios ops; do [ ! -d "$tmp/$a" ] || mv "$tmp/$a" "$tmp/dk/kit/$a"; done
     git -C "$tmp/dk" checkout -q -b "$branch"
     git -C "$tmp/dk" add -A kit
     # Scan with this repo's secret values (dev-kit git-ignores these files).
