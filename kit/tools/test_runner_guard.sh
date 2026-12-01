@@ -28,7 +28,7 @@ vis o/priv private; runner o/priv
 runner o/gone
 check "public repo with runner fails (https)" '! here https://github.com/o/pub.git > "$out" 2>&1 && grep -q UNSAFE "$out"'
 check "public repo with runner fails (ssh)" '! here git@github.com:o/pub.git > /dev/null 2>&1'
-check "fix names the ops tool" 'grep -q "kit/ops/mac_runner.sh remove o/pub" "$out"'
+check "fix names the ops tool" 'grep -q "kit/ops/setup_mac_runner.sh remove o/pub" "$out"'
 check "private repo with runner passes" 'here https://github.com/o/priv > /dev/null 2>&1'
 check "repo without runner passes quietly" '[ -z "$(here https://github.com/o/other 2>&1)" ]'
 check "unknown visibility warns, passes" 'here https://github.com/o/gone > "$out" 2>&1 && grep -q warning "$out"'

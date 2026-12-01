@@ -1,7 +1,7 @@
 #!/bin/bash
 # Push guard (core): refuse a push from a checkout whose repo has a self-hosted runner on this machine and is not private.
 #   kit/tools/runner_guard.sh      exit 1 if this checkout's repo has a runner in KIT_RUNNERS_DIR and is not private
-# push.sh runs it. kit/ops/mac_runner.sh (ops add-on) sources it for the shared helpers. Never prints tokens.
+# push.sh runs it. kit/ops/setup_mac_runner.sh (ops add-on) sources it for the shared helpers. Never prints tokens.
 gh=${KIT_GH:-gh}
 runners_dir=${KIT_RUNNERS_DIR:-$HOME/actions-runners}
 
@@ -30,7 +30,7 @@ runner_repo() {     # runner dir -> owner/repo from its .runner file (empty if n
 
 runner_dir() { echo "$runners_dir/${1#*/}"; }
 
-unsafe_line() { echo "UNSAFE  $1 is $2 but has a runner in $3: kit/ops/mac_runner.sh remove $1"; }
+unsafe_line() { echo "UNSAFE  $1 is $2 but has a runner in $3: kit/ops/setup_mac_runner.sh remove $1"; }
 
 check_here() {
     local url repo dir vis

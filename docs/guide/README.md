@@ -64,11 +64,11 @@ flowchart TB
         c3["lane.sh"]
         c4["check.sh / qa.sh"]
         c6["kit.sh"]
-        c7["lint_ops.py<br/>protect_main.sh"]
+        c7["lint_repo.py<br/>protect_main.sh"]
     end
     subgraph ops["Ops add-on (--ops, or with --ios)"]
         o1["qa_dashboard.py<br/>dashboard_url.sh"]
-        m1["mac_runner.sh 🍎<br/>self-hosted runner"]
+        m1["setup_mac_runner.sh 🍎<br/>self-hosted runner"]
     end
     subgraph ios["iOS add-on 📱🍎"]
         direction LR

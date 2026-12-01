@@ -23,7 +23,7 @@ sequenceDiagram
 - Projects pick the tag up on their own schedule with `kit.sh update`.
 
 ## Common macOS traps
-The macOS job catches these: `wc -l` pads its output with spaces (compare as numbers, not text; `lint_ops.py` flags this), empty-array expansion under `set -u` in bash 3.2 (use `"${a[@]+"${a[@]}"}"`; `lint_ops.py` flags this), `/var` vs `/private/var` temp paths, BSD `sed -i` needing an argument.
+The macOS job catches these: `wc -l` pads its output with spaces (compare as numbers, not text; `lint_repo.py` flags this), empty-array expansion under `set -u` in bash 3.2 (use `"${a[@]+"${a[@]}"}"`; `lint_repo.py` flags this), `/var` vs `/private/var` temp paths, BSD `sed -i` needing an argument.
 
 ---
 [Guide index](README.md)
