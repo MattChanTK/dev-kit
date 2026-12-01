@@ -1,11 +1,10 @@
 # Changelog
 
 ## v0.7.0 (2026-12-01)
-- QA dashboard: new "Runner jobs" card lists every job running on a self-hosted runner (repo, PR or branch, workflow / job, run link, time), marked "in heavy/light lane" when it also holds a lane. Before, only jobs holding a `lane.sh` slot showed. Records in `<lane dir>/jobs/`; a job whose `Runner.Worker` is gone or older than `KIT_RUNNER_JOB_MAX_H` (24) is dropped.
-- `kit/tools/runner_hook.py`: runner job-start / job-end hook that writes / removes that record. Always exits 0, so it never fails a job. Tests: `kit/tools/test_runner_hook.py`.
-- `kit/tools/mac_runner.sh`: `register` installs the hooks; new `hooks owner/repo` adds them to an existing runner and restarts it (refuses while a job runs).
+- `templates/core/.github/workflows/tests.yml`: `check.sh` runs through `kit/tools/lane.sh light`. On a self-hosted runner the CI job now queues with local runs (Claude sessions, terminal) and shows on the QA dashboard. Steps inside that call `lane.sh light` again take no second slot.
+- QA dashboard: each lane row starts with who started it; a GitHub job is a link to its run. One line under each lane title says what it is for (heavy: one run at a time; light: up to N at once).
 - README: Future work: Linux self-hosted runner, for a Linux user to build and contribute.
-- Upgrade, repos with a self-hosted runner: `kit/tools/kit.sh update v0.7.0`, then on the runner machine `kit/tools/mac_runner.sh hooks owner/repo` once. Restart the dashboard LaunchAgent (`qa_dashboard.py --install-launchagent`) to load the new page.
+- Upgrade: `kit/tools/kit.sh update v0.7.0`, copy the new `tests.yml` (keep your env values), restart the dashboard (`qa_dashboard.py --install-launchagent`).
 
 ## v0.6.3 (2026-12-01)
 - `kit/tools/test_kit.sh`: the `kit.sh contribute` check sets a dummy git identity. CI runners have none, so the commit failed (`Author identity unknown`) since v0.6.2 ran self-tests in a clean env.

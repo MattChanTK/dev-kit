@@ -18,10 +18,7 @@ or comma separated; default: this checkout's own repo), one list, each prefixed
 with its repo.
 
 Lane state comes from tools/lane.py's <lock dir>/meta/<pid>.json files; dead
-pids are dropped. Self-hosted runner jobs come from <lock dir>/jobs/<runner>.json,
-written by tools/runner_hook.py (job hooks that mac_runner.sh installs); a job
-whose Runner.Worker is gone, or older than KIT_RUNNER_JOB_MAX_H hours (24), is
-dropped. Python 3.9+, standard library only.
+pids are dropped. Python 3.9+, standard library only.
 """
 import argparse
 import hmac
@@ -373,43 +370,6 @@ def lanes(ldir, now=None):
     return out
 
 
-def runner_jobs(ldir, held=None, now=None):
-    """Running self-hosted runner jobs, longest first. held: lanes() output, to mark a job inside a lane."""
-    now = now or time.time()
-    try:
-        max_s = float(os.environ.get("KIT_RUNNER_JOB_MAX_H") or 24) * 3600
-    except ValueError:
-        max_s = 24 * 3600
-    in_lane = {}
-    for name, lane in (held or {}).items():
-        for h in lane.get("holders", []):
-            if h.get("by_url"):
-                in_lane[(h.get("by"), h["by_url"])] = name
-    jdir = os.path.join(ldir, "jobs")
-    try:
-        names = sorted(f for f in os.listdir(jdir) if f.endswith(".json") and not f.startswith("."))
-    except OSError:
-        names = []
-    out = []
-    for name in names:
-        try:
-            with open(os.path.join(jdir, name)) as fh:
-                rec = json.load(fh)
-            started = float(rec.get("started_at") or 0)
-        except (OSError, ValueError, TypeError, AttributeError):
-            continue
-        if not isinstance(rec, dict) or not started or now - started > max_s:
-            continue
-        if rec.get("worker_pid") and not pid_alive(rec.get("worker_pid")):
-            continue
-        url = rec.get("by_url") if str(rec.get("by_url") or "").startswith("https://github.com/") else None
-        by = scrub(str(rec.get("by") or "")) or None
-        out.append({"runner": scrub(str(rec.get("runner") or name[:-5])), "by": by, "by_url": url,
-                    "elapsed_s": round(now - started, 1), "lane": in_lane.get((by, url)) if url else None})
-    out.sort(key=lambda r: -r["elapsed_s"])
-    return out
-
-
 def list_logs(ldir):
     try:
         entries = [e for e in os.scandir(ldir) if e.is_file() and not e.name.startswith(".")]
@@ -573,9 +533,7 @@ def status(ldir, qa_logs, cache, selected=None):
     if selected not in names:
         selected = files[0]["name"] if files else None
     h, p = cache.snapshot()
-    held = lanes(ldir)
-    return {"generated_at": time.time(), "host": socket.gethostname(), "lane_dir": ldir, "lanes": held,
-            "runner_jobs": runner_jobs(ldir, held),
+    return {"generated_at": time.time(), "host": socket.gethostname(), "lane_dir": ldir, "lanes": lanes(ldir),
             "logs": {"dir": qa_logs, "files": files, "selected": selected,
                      "tail": tail_log(qa_logs, selected) if selected else None},
             "health": h, "prs": p}
@@ -752,13 +710,12 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}a{color:var(--acc);text-decoration:none}
 pre{margin:8px 0 0;max-height:55vh;overflow:auto;background:#0b0d10;border-radius:8px;padding:8px;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 select{width:100%;font-size:15px;background:#0b0d10;color:var(--fg);border:1px solid #262a33;border-radius:8px;padding:6px}
-#stale{font-size:12px}
+#stale{font-size:12px}.desc{margin:-4px 0 8px}
 </style></head><body>
 <h1><span>__TITLE__</span><span id="stale" class="dim">loading…</span></h1>
 <div class="grid">
-<div class="card"><h2>Heavy lane</h2><div id="heavy"></div></div>
-<div class="card"><h2>Light lane</h2><div id="light"></div></div>
-<div class="card"><h2>Runner jobs</h2><div id="jobs"></div></div>
+<div class="card"><h2>Heavy lane</h2><div class="dim desc">One run at a time: builds and other big jobs.</div><div id="heavy"></div></div>
+<div class="card"><h2>Light lane</h2><div class="dim desc" id="lightdesc">A few runs at once: tests and quick checks.</div><div id="light"></div></div>
 <div class="card"><h2>Mac health</h2><div id="health"></div></div>
 <div class="card"><h2>Open PRs</h2><div id="prs"></div></div>
 <div class="card" style="grid-column:1/-1"><h2>Logs</h2><select id="logsel"></select><pre id="tail"></pre></div>
@@ -770,23 +727,14 @@ const $ = id => document.getElementById(id);
 function el(tag, cls, text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function dur(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h?`${h}h ${m}m`:m?`${m}m ${r}s`:`${r}s`;}
 function ago(t){return t?dur(Date.now()/1000-t)+" ago":"never";}
-function by(r,h){if(!h.by)return;const d=el("div","dim");
-  if(h.by_url){const a=el("a","",h.by);a.href=h.by_url;a.target="_blank";a.rel="noreferrer";d.append("by ",a);}else d.textContent="by "+h.by;r.append(d);}
+function by(r,h){if(!h.by)return;
+  if(h.by_url){const a=el("a","",h.by);a.href=h.by_url;a.target="_blank";a.rel="noreferrer";r.append(a);}else r.append(el("div","",h.by));}
 function lane(box, l){
   box.replaceChildren();
   const used=l.holders.length;
   box.append(el("div","",`${used}/${l.slots} busy · ${l.waiters.length} waiting`));
-  for(const h of l.holders){const r=el("div","row");r.append(el("div","cmd",h.command));
-    by(r,h);r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
-  for(const w of l.waiters){const r=el("div","row");r.append(el("div","cmd",w.command));
-    by(r,w);r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
-}
-function jobs(box,js){
-  box.replaceChildren();
-  box.append(el("div","",js.length?`${js.length} running`:"No jobs running"));
-  for(const j of js){const r=el("div","row"),t=j.by||"job";
-    if(j.by_url){const a=el("a","",t);a.href=j.by_url;a.target="_blank";a.rel="noreferrer";r.append(a);}else r.append(el("div","",t));
-    r.append(el("div","dim",`▶ ${dur(j.elapsed_s)} · ${j.runner}${j.lane?" · in "+j.lane+" lane":""}`));box.append(r);}
+  for(const h of l.holders){const r=el("div","row");by(r,h);r.append(el("div","cmd",h.command));r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
+  for(const w of l.waiters){const r=el("div","row");by(r,w);r.append(el("div","cmd",w.command));r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
 }
 function health(box,h){
   box.replaceChildren();
@@ -824,7 +772,7 @@ async function tick(){
     const r=await fetch("/api/status"+(pinned&&chosen?"?log="+encodeURIComponent(chosen):""),{credentials:"same-origin",cache:"no-store"});
     if(r.status===401){$("stale").textContent="token needed: open the bookmark URL";$("stale").className="bad";return;}
     const s=await r.json();
-    lane($("heavy"),s.lanes.heavy);lane($("light"),s.lanes.light);jobs($("jobs"),s.runner_jobs||[]);health($("health"),s.health);prs($("prs"),s.prs);logs(s.logs);
+    lane($("heavy"),s.lanes.heavy);lane($("light"),s.lanes.light);$("lightdesc").textContent=`Up to ${s.lanes.light.slots} runs at once: tests and quick checks.`;health($("health"),s.health);prs($("prs"),s.prs);logs(s.logs);
     $("stale").textContent=`${s.host} · ${new Date(s.generated_at*1000).toLocaleTimeString()}`;$("stale").className="dim";
   }catch(e){$("stale").textContent="offline (retrying)";$("stale").className="bad";}
 }

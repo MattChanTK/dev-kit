@@ -3,6 +3,8 @@
 # Runs on GitHub-hosted ubuntu-latest by default. Private repo with the Actions variable KIT_MAC_RUNNER
 # (set by kit/tools/mac_runner.sh register): runs on your self-hosted runner; jobs wait while it sleeps.
 # A PR with the `ci-on-github` label runs on GitHub-hosted. Public repos always run on GitHub-hosted.
+# check.sh runs in a light lane (kit/tools/lane.sh) so the job queues with other runs on a shared machine and
+# shows on the QA dashboard.
 # No `git config --global`: on a self-hosted machine that would change the owner's git identity.
 name: tests
 on:
@@ -24,4 +26,4 @@ jobs:
         with:
           fetch-depth: 0
       - run: python3 kit/tools/scan_secrets.py --all
-      - run: touch CLAUDE.local.md && kit/tools/check.sh
+      - run: touch CLAUDE.local.md && kit/tools/lane.sh light -- kit/tools/check.sh
