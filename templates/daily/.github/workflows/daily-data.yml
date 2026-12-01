@@ -1,4 +1,4 @@
-# Opt-in (docs/DAILY_BOT.md, "Mac data"): the daily maintenance run's keyed data, made on the owner's self-hosted
+# Opt-in (docs/guide/daily-bot.md, "Local keys stay local"): the daily maintenance run's keyed data, made on the owner's self-hosted
 # runner so keys never leave that machine. Copy into .github/workflows/ and write the project's own
 # tools/daily_data.sh: it gets the output path as $1, reads keys from the everyday checkout ($CHECKOUT, git-ignored
 # .env.local), only reads from servers and app stores, and writes a scrubbed JSON digest (no emails, last names,

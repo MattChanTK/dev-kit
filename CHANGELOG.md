@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.6 (2026-12-01)
+- `kit/tools/check.sh` runs the kit's self-tests only when `kit/` changed: a kit bump or kit edit on this branch (diff against the merge base with `origin/KIT_MAIN_BRANCH`), uncommitted or untracked kit files, or no base to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS; this saves ~25 s per check in every project. Decision in new `kit/tools/kit_selftest.sh` (tested). `KIT_SELFTEST=1` forces, `KIT_SELFTEST=0` skips. Inside dev-kit they always run.
+- `kit/tools/test_protected_checkout.sh` now runs in `check.sh` (it was never run). `test_lane.sh`'s lane allowlist loses 16 names of scripts that are not in `kit/tools` (one project's own tools, never scanned).
+- Docs: `docs/DAILY_BOT.md` folded into `docs/guide/daily-bot.md`; README's Mac runner setup moved to `docs/guide/ci.md`.
+- Upgrade: `kit/tools/kit.sh update v0.7.6`, `kit/tools/check.sh` (runs the kit tests once, since kit/ changed). Nothing else to do.
+
 ## v0.7.5 (2026-12-01)
 - `kit/tools/lane.sh quick -- cmd`: quick jobs (a few seconds: CI gates, status checks) get their own slots (`KIT_LANE_QUICK_SLOTS`, default 10). A full light lane never blocks them. First come, first served among quick jobs. A quick run over `KIT_LANE_QUICK_MAX_S` (default 30) is stopped with its whole process group and exits 124.
 - QA dashboard: quick runs show in the Light lane, on top, marked ⚡. The lane line counts them apart from the light slots.
