@@ -713,7 +713,7 @@ pre{margin:8px 0 0;max-height:55vh;overflow:auto;background:#0b0d10;border-radiu
 select{width:100%;font-size:15px;background:#0b0d10;color:var(--fg);border:1px solid #262a33;border-radius:8px;padding:6px}
 #stale{font-size:12px}.desc{margin:-4px 0 8px}.stack{display:flex;flex-direction:column;gap:12px;min-width:0}.pick{cursor:pointer}.pick:hover,.sel{background:#20242d;border-radius:6px}.scroll{max-height:72vh;overflow-y:auto;overscroll-behavior:contain}
 .card.top,.stack .card{display:flex;flex-direction:column}
-@media (min-width:1000px){.top{height:min(72vh,860px)}.top .scroll{flex:1;min-height:0;max-height:none}.grow{flex:1;min-height:0}}
+@media (min-width:1000px){.top{height:380px}.top .scroll{flex:1;min-height:0;max-height:none}.grow{flex:1;min-height:0}}
 </style></head><body>
 <h1><span>__TITLE__</span><span id="stale" class="dim">loading…</span></h1>
 <div class="grid">
