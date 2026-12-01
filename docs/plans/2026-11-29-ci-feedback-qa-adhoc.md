@@ -1,6 +1,6 @@
-# Plan: CI template, feedback helper, QA/lib compile cache, TestFlight ad hoc template
+# Plan: CI template, feedback helper, QA/lib compile cache
 
-Docs only. For another agent to implement later. Do not implement in this PR. Do not merge this plan, or any follow-up PR it describes, without the owner's yes. This repository is public: no project names, private paths, runner labels, bundle IDs, emails, or secrets in any file this work adds.
+Docs only, for another agent to read and implement. This PR stays open as the reference and is not merged (owner, 2026-12-01). Do not merge any follow-up PR it describes without the owner's yes. This repository is public: no project names, private paths, runner labels, bundle IDs, emails, or secrets in any file this work adds.
 
 Written 2026-11-29. Updated 2026-12-01 against main `da404db` (v0.6.2 + Unreleased).
 
@@ -12,7 +12,7 @@ Written 2026-11-29. Updated 2026-12-01 against main `da404db` (v0.6.2 + Unreleas
 | 6. `kit/ios/new_feedback.py` | Not started | No | First |
 | 7. `compile_swift` cache in kit lib, leftover project onto kit QA/lib | Not started | No | Second |
 | 5. Leftover project CI onto `tests.yml` | Not started; template exists | Only for the `ci-on-github` fallback | Third |
-| 8. Manual TestFlight ad hoc template | Not started | Yes, if run on GitHub's macOS image | Last, and only if the owner still wants it |
+| 8. Manual TestFlight ad hoc template | Dropped (owner, 2026-12-01) | — | Do not build |
 
 Facts checked on main:
 
@@ -24,12 +24,12 @@ Facts checked on main:
 
 ## Critique of the 2026-11-29 plan (what changed and why)
 
-1. **The Dec 4 gate was too wide.** Self-hosted runner jobs use no hosted minutes, and this repo is public (hosted minutes are free for public repos). A private project with `KIT_MAC_RUNNER` set runs `tests.yml` on its Mac now. Only the `ci-on-github` fallback and any job on GitHub's macOS image wait for minutes. Items 6 and 7 never needed Actions. Item 5 can start now on the Mac runner; verifying its fallback waits. Item 8 on GitHub's image waits.
-2. **Order follows value.** Item 6 helps the daily bot today, is small and has no CI risk: first. Item 8 is the riskiest (signing secrets on GitHub) and the least needed while the Mac runner works: last, and only after the owner confirms it is still wanted.
+1. **The Dec 4 gate was too wide.** Self-hosted runner jobs use no hosted minutes, and this repo is public (hosted minutes are free for public repos). A private project with `KIT_MAC_RUNNER` set runs `tests.yml` on its Mac now. Only the `ci-on-github` fallback and any job on GitHub's macOS image wait for minutes. Items 6 and 7 never needed Actions. Item 5 can start now on the Mac runner; verifying its fallback waits.
+2. **Order follows value.** Item 6 helps the daily bot today, is small and has no CI risk: first. Item 8 was the riskiest (signing secrets on GitHub) and the least needed while the Mac runner works: dropped by the owner on 2026-12-01.
 3. **Item 7 risks were already solved in kit.** Worktree setup copy, env loading, `need_lane` and `load_local` exist in `kit/tools/lib.sh`. The leftover project drops its copies; nothing new for the kit except `compile_swift`.
 4. **Item 6 had a write the bot can't do.** `--mark-reported` writes into `feedbacks/` on the owner's machine, which the bot reads only. Add `--seen-file PATH` so a caller keeps its own seen list; keep `feedbacks/.reported` as the default.
 5. **Item 5 found a real template gap.** `tests.yml` has no `permissions:` block, so the job token gets the repository default (can be write). Add `permissions: contents: read` to the kit template. Generic, least privilege, every user benefits.
-6. **Fewer tags.** Items 6 and 7 ship together as one minor release (v0.7.0). Item 5's kit change (permissions) can ride along. Item 8 is its own release. Projects bump fewer times.
+6. **Fewer tags.** Items 6 and 7 ship together as one minor release (v0.7.0). Item 5's kit change (permissions) can ride along. Projects bump fewer times.
 7. **Shorter.** Status table and per-item "done when" up front; steps only where they are not obvious.
 
 ## Standing gates (every item)
@@ -48,7 +48,6 @@ Facts checked on main:
 2. Section A (copy removal) in each project that vendors v0.6.0+, whenever convenient. Own project PR.
 3. Project follow-ups for v0.7.0: delete local `new_feedback.py`, switch `tools/lib.sh` to kit `compile_swift`, leftover project onto kit `qa.sh`. Separate project PRs.
 4. Item 5 in the leftover project: switch to `tests.yml` on its Mac runner now; check the `ci-on-github` path once hosted minutes are back (about 2026-12-04).
-5. Item 8: ask the owner first whether it is still wanted. If yes, own kit PR and release.
 
 ---
 
@@ -144,23 +143,9 @@ Risks: no path filters (a skipped job cannot satisfy a required check). `check.s
 
 ---
 
-## Item 8 — Manual TestFlight ad hoc workflow template (iOS add-on, optional)
+## Item 8 — Manual TestFlight ad hoc workflow template (dropped)
 
-Ask the owner first: still wanted? With a Mac runner and `kit/ios/testflight.sh`, the only gain is uploading while the Mac sleeps, at the cost of signing secrets in GitHub. If no, drop the item and note it in CHANGELOG.
-
-If yes:
-
-Goal: `templates/ios/.github/workflows/testflight-adhoc.yml`, `workflow_dispatch` only, uploads one build to App Store Connect for internal testers. Never on push or pull_request. Never runs `kit/ios/testflight_beta.py`, never submits to an external group.
-
-- Inputs: `run_on_github` (bool), optional `build_number`.
-- Runner: same expression as `tests.yml` / `swift.yml` (private repo + `vars.KIT_MAC_RUNNER` + not `run_on_github` → self-hosted; else a named GitHub macOS image with a stated Xcode version, not `macos-latest`). Public repos never self-hosted.
-- `permissions: contents: read`. Timeout stated (about 25 minutes).
-- Signing from repository secrets (names in comments, never values), all material under `$RUNNER_TEMP`, deleted in an `if: always()` step. On failure upload logs only, no secret files.
-- Print version and build number; say external beta was not submitted.
-- Static tests (no network, no `gh workflow run`): only `workflow_dispatch`; no `testflight_beta.py`; no project, runner, bundle or team id; cleanup step has `if: always()`; `permissions` present.
-- Own release (v0.8.0). Copying it into a project is a project PR; dispatching it is a separate owner-yes action. Never dispatch to "see if it works".
-
-Risks: SDK drift on hosted images; it must never become a required check.
+Dropped by the owner on 2026-12-01. With a Mac runner and `kit/ios/testflight.sh`, it only helped when the Mac sleeps, and it would put signing secrets in GitHub. Do not build it. A project that wants one later writes a new plan.
 
 ---
 
@@ -173,4 +158,4 @@ Risks: SDK drift on hosted images; it must never become a required check.
 - [ ] Diff grepped
 - [ ] `kit/VERSION`, `CHANGELOG.md`, README, `kit.env.example` updated if behaviour is user-visible
 - [ ] `kit/tools/commit.sh` to commit, `kit/tools/push.sh` to push
-- [ ] Do not merge, tag or dispatch without the owner's yes
+- [ ] Do not merge or tag without the owner's yes
