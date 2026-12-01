@@ -17,7 +17,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 - **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>`. Adds `kit/` (core only), plus `CLAUDE.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json` where missing. iOS app: `./install.sh <repo> --ios` also adds `kit/ios/`, the `templates/ios/` files and an iOS section in CLAUDE.md.
 - **Upgrade:** in the project, `kit/tools/kit.sh status` then `kit/tools/kit.sh update [tag]`. Refuses when kit/ has unsent local edits. Keeps `kit/ios/` only where it already exists.
 - **Contribute:** fix in the project's kit/, then `kit/tools/kit.sh contribute <branch>` pushes a dev-kit branch based on the pinned tag. Open a PR here; after merge, tag a release.
-- **Release:** in the PR, bump `kit/VERSION` and add a `## vX.Y.Z` entry at the top of CHANGELOG.md. On merge, the `release` workflow tags it and makes a GitHub release (needs Actions minutes; else tag by hand). Semver: patch = fix, minor = new tool or option, major = a change a project must act on (renamed setting, moved file).
+- **Release:** in the PR, bump `kit/VERSION` and add a `## vX.Y.Z` entry at the top of CHANGELOG.md. On merge, CI runs the kit tests on Linux and macOS, then its `release` job tags it and makes a GitHub release (no tag if either is red; manual fallback: Actions > release > Run workflow). Semver: patch = fix, minor = new tool or option, major = a change a project must act on (renamed setting, moved file).
 
 ## What's inside: core (every project)
 | Path | What |

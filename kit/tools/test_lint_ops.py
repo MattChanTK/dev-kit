@@ -61,6 +61,14 @@ with tempfile.TemporaryDirectory() as tmp:
     test("allows the bash 3.2 idiom", not any("safe.sh" in f for f in f3))
     test("allows ${#arr[@]}", not any("len.sh" in f for f in f3))
 
+    wc_bad = write(tmp, "tools/wcbad.sh", '#!/bin/bash\n[ "$(ls x | wc -l)" = 1 ] && echo one\n')
+    wc_bad2 = write(tmp, "tools/wcbad2.sh", '#!/bin/bash\nif [ 2 != "$(grep -c y z | wc -l)" ]; then :; fi\n')
+    wc_tr = write(tmp, "tools/wctr.sh", '#!/bin/bash\n[ "$(ls x | wc -l | tr -d \' \')" = 1 ] && echo one\n')
+    wc_eq = write(tmp, "tools/wceq.sh", '#!/bin/bash\n[ "$(ls x | wc -l)" -eq 1 ] && echo one\necho "$(ls | wc -l) files"\n')
+    f4 = lo.lint_bash32([wc_bad, wc_bad2, wc_tr, wc_eq])
+    test("flags wc -l compared as text", any("wcbad.sh" in f for f in f4) and any("wcbad2.sh" in f for f in f4))
+    test("allows wc -l with tr -d, -eq, or printed", not any(n in f for f in f4 for n in ("wctr.sh", "wceq.sh")))
+
     good = write(tmp, "docs/CHANGELOG.md", textwrap.dedent("""\
         # Changelog
 

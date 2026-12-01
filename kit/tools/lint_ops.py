@@ -3,7 +3,8 @@
 
     python3 kit/tools/lint_ops.py              # all checks
     python3 kit/tools/lint_ops.py heavy        # unguarded xcodebuild / simctl / check_layouts.sh
-    python3 kit/tools/lint_ops.py bash32       # unguarded "${arr[@]}" under bash 3.2 set -u
+    python3 kit/tools/lint_ops.py bash32       # macOS shell traps: unguarded "${arr[@]}" under bash 3.2 set -u,
+                                               # "$(… wc -l)" compared as text (BSD wc pads with spaces)
     python3 kit/tools/lint_ops.py changelog    # changelog date headings and backlog-only entries
 
 Prints one line per finding and exits 1 if any are found.
@@ -41,6 +42,10 @@ GUARDED_AT = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\+')
 GUARDED_IDIOM = re.compile(
     r'\$\{[A-Za-z_][A-Za-z0-9_]*\[@\]\+"\$\{[A-Za-z_][A-Za-z0-9_]*\[@\]\}"\}'
 )
+
+# "$(… | wc -l)" compared as a string: BSD wc prints "       3", so [ "$(… | wc -l)" = 3 ] is false on macOS.
+_SUB = r'"\$\((?:[^()]|\([^()]*\))*?\bwc\s+-l\b(?:[^()]|\([^()]*\))*?\)"'
+WC_STRING_CMP = re.compile(r'(?:' + _SUB + r'\s*(?:==?|!=)\s)|(?:\s(?:==?|!=)\s*' + _SUB + r')')
 
 # Date headings: "## 2026-11-29 Title" (a colon after the date is also fine).
 ENTRY_HEADING = re.compile(r'^## (\d{4}-\d{2}-\d{2}):? (.+)\s*$')
@@ -188,7 +193,7 @@ def lint_heavy(paths=None):
 
 
 def lint_bash32(paths=None):
-    """Find unguarded "${arr[@]}" expansions in shell scripts."""
+    """Find macOS shell traps: unguarded "${arr[@]}" (bash 3.2) and wc -l output compared as text (BSD wc)."""
     findings = []
     if paths is None:
         paths = list(find_shell_files())
@@ -205,6 +210,12 @@ def lint_bash32(paths=None):
                     '%s:%d: unguarded "${%s[@]}" (bash 3.2 set -u fails when the array is empty; use %s)'
                     % (loc, i, name, idiom)
                 )
+            for m in WC_STRING_CMP.finditer(code):
+                if "tr -d" not in m.group(0):
+                    findings.append(
+                        '%s:%d: "$(... wc -l)" compared as text (macOS wc pads with spaces; '
+                        "use -eq, or pipe through tr -d ' ')" % (loc, i)
+                    )
     return findings
 
 

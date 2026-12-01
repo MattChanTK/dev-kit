@@ -1,10 +1,8 @@
-# Tag a release automatically: on every push to main, if kit/VERSION names a tag that doesn't exist yet,
-# create that tag and a GitHub release with its CHANGELOG section. Bump kit/VERSION in the PR to release.
-# GitHub-hosted. Can also be run by hand (Actions > release > Run workflow).
+# Tag a release by hand (Actions > release > Run workflow): if kit/VERSION names a tag that doesn't exist yet,
+# create that tag and a GitHub release with its CHANGELOG section. On push to main this runs automatically
+# as the `release` job in test.yml, after the Linux and macOS tests pass. Bump kit/VERSION in the PR to release.
 name: release
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
