@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.2 (2026-12-01)
+- `kit/tools/test_lane.sh`: file counts strip the spaces macOS `wc -l` puts before the number. The real cause of the v0.7.0 / v0.7.1 failures on a Mac (Linux CI passed). The light-slot check also waits until the 4th run says it is waiting, not only until 3 have started (it could check too early).
+- Upgrade: `kit/tools/kit.sh update v0.7.2`.
+
 ## v0.7.1 (2026-12-01)
 - `kit/tools/test_lane.sh`: the nested-log and prune checks use their own log dirs. They counted files in a dir that earlier background test runs could still write to, so they failed on a busy Mac runner.
 - Upgrade: `kit/tools/kit.sh update v0.7.1`.
