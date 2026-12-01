@@ -24,6 +24,7 @@ kit_test $KIT_DIR/tools/test_mac_runner.sh
 kit_test $KIT_DIR/tools/test_protect_main.sh
 kit_test python3 -I $KIT_DIR/tools/test_lint_ops.py
 kit_test python3 -I $KIT_DIR/tools/test_qa_dashboard.py
+kit_test python3 -I $KIT_DIR/tools/test_runner_hook.py
 kit_test python3 -I $KIT_DIR/tools/test_layout_rules.py
 kit_test $KIT_DIR/tools/test_run_kit_test.sh
 if [ -d "$KIT_DIR/ios" ]; then

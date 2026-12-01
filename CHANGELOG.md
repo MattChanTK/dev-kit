@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.0 (2026-12-01)
+- QA dashboard: new "Runner jobs" card lists every job running on a self-hosted runner (repo, PR or branch, workflow / job, run link, time), marked "in heavy/light lane" when it also holds a lane. Before, only jobs holding a `lane.sh` slot showed. Records in `<lane dir>/jobs/`; a job whose `Runner.Worker` is gone or older than `KIT_RUNNER_JOB_MAX_H` (24) is dropped.
+- `kit/tools/runner_hook.py`: runner job-start / job-end hook that writes / removes that record. Always exits 0, so it never fails a job. Tests: `kit/tools/test_runner_hook.py`.
+- `kit/tools/mac_runner.sh`: `register` installs the hooks; new `hooks owner/repo` adds them to an existing runner and restarts it (refuses while a job runs).
+- README: Future work: Linux self-hosted runner, for a Linux user to build and contribute.
+- Upgrade, repos with a self-hosted runner: `kit/tools/kit.sh update v0.7.0`, then on the runner machine `kit/tools/mac_runner.sh hooks owner/repo` once. Restart the dashboard LaunchAgent (`qa_dashboard.py --install-launchagent`) to load the new page.
+
 ## v0.6.3 (2026-12-01)
 - `kit/tools/test_kit.sh`: the `kit.sh contribute` check sets a dummy git identity. CI runners have none, so the commit failed (`Author identity unknown`) since v0.6.2 ran self-tests in a clean env.
 - `docs/DAILY_BOT.md`: how a daily maintenance agent works on a kit repo (kit step, `check.sh` in-session; iOS add-on: Swift checks only via the Mac runner, label race) and lessons from a running project. No prompt template: each project keeps its own.

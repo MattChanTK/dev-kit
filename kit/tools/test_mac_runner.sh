@@ -40,7 +40,7 @@ chmod +x "$tmp/pkg/"*.sh
 mkdir -p "$tmp/home/actions-runner"
 tar -czf "$tmp/home/actions-runner/actions-runner-osx-arm64-9.9.9.tar.gz" -C "$tmp/pkg" config.sh svc.sh
 
-run() { env HOME="$tmp/home" FAKE="$tmp" FAKE_TOKEN="$TOKEN" KIT_GH="$tmp/gh" KIT_RUNNERS_DIR="$tmp/runners" "$tool" "$@"; }
+run() { env HOME="$tmp/home" FAKE="$tmp" FAKE_TOKEN="$TOKEN" KIT_GH="$tmp/gh" KIT_RUNNERS_DIR="$tmp/runners" KIT_LANE_DIR="$tmp/lanes" "$tool" "$@"; }
 vis() { echo "$2" > "$tmp/vis/$(key "$1")"; }
 runner() { # repo: existing runner dir for repo, with fake scripts
     local d="$tmp/runners/${1#*/}"; mkdir -p "$d"; cp "$tmp/pkg/"*.sh "$d/"
@@ -61,6 +61,26 @@ check "register: runner configured for the repo" 'grep -q "github.com/o/priv" "$
 check "register: service installed and started" 'grep -q "svc install" "$tmp/runners/priv/calls" && grep -q "svc start" "$tmp/runners/priv/calls"'
 check "register: variable set to default label" '[ "$(cat "$tmp/vars/o_priv")" = mac ]'
 check "register: second time refused" '! run register o/priv > /dev/null 2>&1'
+
+# job hooks
+h=$tmp/runners/priv/kit-hooks
+check "register: job hooks in the runner .env" 'grep -qx "ACTIONS_RUNNER_HOOK_JOB_STARTED=$h/job_started.sh" "$tmp/runners/priv/.env" && grep -qx "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$h/job_completed.sh" "$tmp/runners/priv/.env"'
+check "register: hook scripts copied and executable" '[ -x "$h/job_started.sh" ] && [ -x "$h/job_completed.sh" ] && [ -f "$h/runner_hook.py" ]'
+hook() { env -i PATH="$PATH" RUNNER_NAME=mac-x GITHUB_REPOSITORY=o/priv GITHUB_RUN_ID=5 GITHUB_JOB=tests "$h/job_$1.sh"; }
+check "hook: start writes the job record" 'hook started && [ -f "$tmp/lanes/jobs/mac-x.json" ] && grep -q "runs/5" "$tmp/lanes/jobs/mac-x.json"'
+check "hook: end removes it" 'hook completed && [ ! -e "$tmp/lanes/jobs/mac-x.json" ]'
+chmod 500 "$tmp/lanes/jobs"
+check "hook: exits 0 when it cannot write" 'hook started'
+chmod 700 "$tmp/lanes/jobs"
+runner o/old
+printf 'LANG=en_US.UTF-8\nACTIONS_RUNNER_HOOK_JOB_STARTED=/old/x.sh\n' > "$tmp/runners/old/.env"
+check "hooks: existing runner" 'run hooks o/old > "$out" 2>&1 && grep -q "Job hooks on" "$out"'
+check "hooks: keeps other .env lines, replaces old hook" 'grep -qx LANG=en_US.UTF-8 "$tmp/runners/old/.env" && ! grep -q /old/x.sh "$tmp/runners/old/.env"'
+check "hooks: restarts the runner" 'grep -q "svc stop" "$tmp/runners/old/calls" && grep -q "svc start" "$tmp/runners/old/calls"'
+run hooks o/old > /dev/null 2>&1
+check "hooks: twice gives one line each" '[ "$(grep -c ^ACTIONS_RUNNER_HOOK_JOB_ "$tmp/runners/old/.env")" = 2 ]'
+check "hooks: no runner refused" '! run hooks o/none > /dev/null 2>&1'
+rm -rf "$tmp/runners/old"
 rm -f "$tmp/vars/o_priv"
 
 # enable

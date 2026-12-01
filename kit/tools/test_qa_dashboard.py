@@ -262,6 +262,33 @@ def by_fields():
     write_meta(me, "heavy", "running")
     return ok
 test("holder shows who started it; only github.com links", by_fields)
+
+
+def write_job(name, **rec):
+    d = os.path.join(LANES, "jobs")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, name + ".json"), "w") as fh:
+        fh.write(rec.pop("raw") if "raw" in rec else json.dumps(rec))
+
+
+def runner_jobs_view():
+    now = time.time()
+    url = "https://github.com/o/a/actions/runs/9"
+    write_job("r1", runner="r1", by="GitHub a PR #2 · tests / tests", by_url=url, started_at=now - 60, worker_pid=me)
+    write_job("r2", runner="r2", by="GitHub a main · swift / build", by_url=url, started_at=now - 5, worker_pid=None)
+    write_job("r3", runner="r3", by="dead", started_at=now - 5, worker_pid=dead_pid())
+    write_job("r4", runner="r4", by="old", started_at=now - 3 * 86400)
+    write_job("r5", runner="r5", by="evil", by_url="javascript:alert(1)", started_at=now - 1)
+    write_job("r6", raw="{not json")
+    held = {"heavy": {"holders": [{"by": "GitHub a main · swift / build", "by_url": url}]}}
+    jobs = qd.runner_jobs(LANES, held, now)
+    ok = [j["runner"] for j in jobs] == ["r1", "r2", "r5"]
+    ok = ok and jobs[0]["lane"] is None and jobs[1]["lane"] == "heavy" and jobs[2]["by_url"] is None
+    ok = ok and 59 <= jobs[0]["elapsed_s"] <= 61
+    ok = ok and [j["runner"] for j in status()["runner_jobs"]] == ["r1", "r2", "r5"]
+    shutil.rmtree(os.path.join(LANES, "jobs"))
+    return ok and status()["runner_jobs"] == []
+test("runner jobs: dead worker, too old, bad file dropped; lane marked; only github.com links", runner_jobs_view)
 test("newest log is selected and its tail is scrubbed",
      lambda: (lambda l: l["selected"] == "new.log" and "line1" in l["tail"] and "sk-or" not in l["tail"]
               and "example.com" not in l["tail"])(status()["logs"]))
