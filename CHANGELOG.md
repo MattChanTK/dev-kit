@@ -2,7 +2,7 @@
 
 ## Unreleased
 - `kit/tools/run_kit_test.sh`: pass the commit identity (`GIT_AUTHOR_*`, `GIT_COMMITTER_*`) through. CI sets these instead of a global git config, so `test_kit.sh` failed on GitHub-hosted runners since v0.6.2 ("unable to auto-detect email address"). Other `GIT_*` still stripped. Test in `test_run_kit_test.sh`.
-- `docs/DAILY_BOT.md`: how a daily maintenance agent works on a kit repo (kit step, `check.sh` in-session, iOS Swift checks only via the Mac runner, label race) and lessons from Tablescape's run. No prompt template: each project keeps its own.
+- `docs/DAILY_BOT.md`: how a daily maintenance agent works on a kit repo (kit step, `check.sh` in-session; iOS add-on: Swift checks only via the Mac runner, label race) and lessons from a running project. No prompt template: each project keeps its own.
 - README: step-by-step self-hosted runner set-up (new runner, existing runner, runner outside `~/actions-runners`, turn off).
 
 
