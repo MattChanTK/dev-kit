@@ -7,11 +7,16 @@
 #   --jobs N                                        phones at a time (default KIT_LAYOUT_JOBS or 3)
 #   --print-plan                                    print the shots, then exit (no build, no simulators; works on Linux)
 #   --phone-count                                   print how many phones the selection has, then exit
-# Settings (kit.env): KIT_LAYOUT_SHOTS (default layout_shots.txt: "state | orientations | launch args" per line),
-# KIT_LAYOUT_RULES (default layout_rules.json), KIT_LAYOUT_TEXT_SIZES (default "large"), KIT_LAYOUT_DUMP
-# (default layout-dump.json, in the app's Documents), KIT_LAYOUT_PHONE_TIMEOUT (default 600 s), KIT_SIM_BUNDLE.
+# Settings (kit.env): KIT_LAYOUT_SHOTS (default layout_shots.txt: "state | orientations | launch args | text sizes"
+# per line; text sizes default KIT_LAYOUT_TEXT_SIZES, "large"), KIT_LAYOUT_RULES (default layout_rules.json),
+# KIT_LAYOUT_DUMP (default layout-dump.json, in the app's Documents), KIT_LAYOUT_PHONE_TIMEOUT (default 600 s),
+# KIT_SIM_BUNDLE, KIT_LAYOUT_LAUNCH_ARGS (on every launch), KIT_LAYOUT_GRANT (simctl privacy services, e.g. camera).
 # The app's side (DEBUG only): read -kitLayoutToken, -kitLayoutState, -kitLayoutOrientation, show that state,
 # then write {"token", "frames":[{id,x,y,width,height}]} to Documents/<KIT_LAYOUT_DUMP>. See templates/ios/LayoutDump.swift.
+# Session mode (KIT_LAYOUT_SESSION=1): one launch per phone (-kitLayoutSession YES -kitLayoutSessionID ID). The app
+# writes Documents/kit-layout-ready.json {"session": ID} once drawn, then per shot reads kit-layout-command.json
+# {"token", "state", "orientation", "args": [...]}, answers kit-layout-ack.json {"token"} and writes the dump.
+# Not ready in KIT_LAYOUT_READY_TIMEOUT (300 s): one relaunch, then the phone fails. KIT_LAYOUT_STEP_TIMEOUT (20 s).
 # A missing dump or a timeout is a real failure, not a flake: bring it to the owner instead of rerunning. Ask first.
 set -uo pipefail
 # Use the caller's tree when this script is invoked from another worktree
@@ -75,6 +80,11 @@ dump_name=${KIT_LAYOUT_DUMP:-layout-dump.json}
 jobs=${KIT_LAYOUT_JOBS:-3}
 phone_timeout=${KIT_LAYOUT_PHONE_TIMEOUT:-600}
 shot_timeout=${KIT_LAYOUT_SHOT_TIMEOUT:-60}
+session_mode=${KIT_LAYOUT_SESSION:-0}
+ready_timeout=${KIT_LAYOUT_READY_TIMEOUT:-300}
+step_timeout=${KIT_LAYOUT_STEP_TIMEOUT:-20}
+launch_args=${KIT_LAYOUT_LAUNCH_ARGS:-}
+grant=${KIT_LAYOUT_GRANT:-}
 bundle=${KIT_SIM_BUNDLE:-com.example.${KIT_SCHEME:-app}}
 out=build/layout-shots
 phones=() only_size= only_state= only_orient= plan=0 count=0 set_name=
@@ -104,15 +114,21 @@ fi
 [ -f "$shots_file" ] || { echo "check_layouts.sh: no $shots_file"; exit 2; }
 [ -f "$rules" ] || { echo "check_layouts.sh: no $rules"; exit 2; }
 
-# shot_list: "size|state|orientation|args" for every selected shot.
+# shot_list: "size|state|orientation|args" for every selected shot, grouped by text size (the default sizes first,
+# then any a line names in its 4th column), so each phone changes size as few times as it can.
 shot_list() {
-    local size state orients args o
-    for size in $sizes; do
+    local size state orients args line_sizes o all
+    all=$( { for size in $sizes; do echo "$size"; done
+             grep -v '^[[:space:]]*#' "$shots_file" | awk -F'|' 'NF>=4{print $4}' | tr ', ' '\n\n'; } | awk 'NF && !seen[$0]++')
+    for size in $all; do
         [ -z "$only_size" ] || [ "$size" = "$only_size" ] || continue
-        while IFS='|' read -r state orients args; do
+        while IFS='|' read -r state orients args line_sizes; do
             state=$(echo "$state" | xargs); orients=$(echo "${orients:-portrait}" | tr -d ' '); args=$(echo "${args:-}" | sed 's/^ *//; s/ *$//')
             [ -n "$state" ] && [ "${state:0:1}" != "#" ] || continue
             [ -z "$only_state" ] || [ "$state" = "$only_state" ] || continue
+            line_sizes=$(echo "${line_sizes:-}" | tr ',' ' ' | xargs)
+            [ -n "$line_sizes" ] || line_sizes=$sizes
+            [[ " $line_sizes " == *" $size "* ]] || continue
             for o in ${orients//,/ }; do
                 [ -z "$only_orient" ] || [ "$o" = "$only_orient" ] || continue
                 echo "$size|$state|$o|$args"
@@ -152,12 +168,109 @@ print(next((x["udid"] for r in sorted(d, reverse=True) for x in d[r] if x["name"
     echo "$u"
 }
 
+# wait_for_marker file key value seconds: 0 once the JSON file's key has that value (session ready / ack).
+wait_for_marker() {
+    python3 -c '
+import json, sys, time
+path, key, value = sys.argv[1], sys.argv[2], sys.argv[3]
+deadline = time.time() + float(sys.argv[4])
+while time.time() < deadline:
+    try:
+        if json.load(open(path)).get(key) == value:
+            sys.exit(0)
+    except (OSError, ValueError, AttributeError):
+        pass
+    time.sleep(0.2)
+sys.exit(1)
+' "$@"
+}
+
+# write_command path token state orientation args: the next shot, written atomically for the app's watcher.
+write_command() {
+    python3 -c '
+import json, os, shlex, sys
+path, token, state, orientation, args = sys.argv[1:6]
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump({"token": token, "state": state, "orientation": orientation, "args": shlex.split(args)}, f)
+    f.flush(); os.fsync(f.fileno())
+os.replace(tmp, path)
+' "$@"
+}
+
+# wait_for_probe dump token state size seconds: 0 once layout_rules.py --probe says the dump is this shot's.
+wait_for_probe() {
+    local dump=$1 token=$2 state=$3 size=$4 deadline=$((SECONDS + $5))
+    while [ $SECONDS -le $deadline ]; do
+        python3 "$KIT_DIR/tools/layout_rules.py" --rules "$rules" --dump "$dump" --state "$state" --token "$token" \
+            --text-size "$size" --probe && return 0
+        sleep 0.2
+    done
+    return 1
+}
+
+# screenshot udid png: plain first; a two-screen simulator needs its primary display named.
+screenshot() {
+    sim io "$1" screenshot "$2" >/dev/null 2>&1 || sim io "$1" screenshot --display=primary "$2" >/dev/null 2>&1
+}
+
+# run_session <name> <udid>: every shot on one phone from one launch; FAIL/PASS lines on stdout.
+run_session() {
+    local name=$1 udid=$2 data dump cmd ready ack session= size state o args token dir png where last_size= st=0 attempt
+    local first_state first_o first_args
+    data=$(sim get_app_container "$udid" "$bundle" data 2>/dev/null) || { echo "FAIL $name: no data container"; return 1; }
+    dump="$data/Documents/$dump_name"; cmd="$data/Documents/kit-layout-command.json"
+    ready="$data/Documents/kit-layout-ready.json"; ack="$data/Documents/kit-layout-ack.json"
+    IFS='|' read -r size first_state first_o first_args <<< "$(echo "$shots" | head -1)"
+    sim ui "$udid" content_size "$size" >/dev/null 2>&1; last_size=$size
+    for attempt in 1 2; do
+        session="s$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
+        rm -f "$ready" "$ack" "$cmd" "$dump"
+        # shellcheck disable=SC2086
+        sim launch --terminate-running-process "$udid" "$bundle" $launch_args -kitLayoutSession YES \
+            -kitLayoutSessionID "$session" -kitLayoutToken "$session" -kitLayoutState "$first_state" \
+            -kitLayoutOrientation "$first_o" $first_args >/dev/null 2>&1 || { echo "FAIL $name: launch failed"; break; }
+        if wait_for_marker "$ready" session "$session" "$ready_timeout"; then
+            echo "NOTE $name: app ready"; break
+        fi
+        session=
+        [ "$attempt" = 1 ] && echo "NOTE $name: app not ready ${ready_timeout}s after launch; relaunching once"
+    done
+    [ -n "$session" ] || { echo "FAIL $name: app never ready"; return 1; }
+    while IFS='|' read -r size state o args; do
+        where="$name / $size / $o / $state"
+        [ "$size" = "$last_size" ] || { sim ui "$udid" content_size "$size" >/dev/null 2>&1; last_size=$size; }
+        token=$(python3 -c 'import secrets; print(secrets.token_hex(6))')
+        rm -f "$dump"
+        write_command "$cmd" "$token" "$state" "$o" "$args"
+        dir="$out/$name/$size"; mkdir -p "$dir"; png="$dir/$state-$o.png"
+        if ! wait_for_marker "$ack" token "$token" "$step_timeout"; then
+            screenshot "$udid" "$png"; echo "FAIL $where: command not acknowledged"; st=1; continue
+        fi
+        if ! wait_for_probe "$dump" "$token" "$state" "$size" "$step_timeout"; then
+            screenshot "$udid" "$png"; echo "FAIL $where: no layout dump"; st=1; continue
+        fi
+        screenshot "$udid" "$png" || echo "WARN $where: screenshot failed"
+        cp "$dump" "$dir/$state-$o.json" 2>/dev/null
+        python3 "$KIT_DIR/tools/layout_rules.py" --rules "$rules" --dump "$dump" --state "$state" --orientation "$o" \
+            --token "$token" --text-size "$size" --where "$where" || st=1
+    done <<< "$shots"
+    return $st
+}
+
 # run_phone <name>: every shot on one phone; FAIL/PASS lines on stdout.
 run_phone() {
     local name=$1 udid size state o args token dir data dump png waited last_size=
     udid=$(udid_for "$name") || { echo "FAIL $name: no simulator"; return 1; }
     sim boot "$udid" >/dev/null 2>&1; sim bootstatus "$udid" -b >/dev/null 2>&1
     sim install "$udid" "$app" || { echo "FAIL $name: install failed"; return 1; }
+    local service
+    for service in $grant; do sim privacy "$udid" grant "$service" "$bundle" >/dev/null 2>&1; done
+    if [ "$session_mode" = 1 ]; then
+        local rs=0; run_session "$name" "$udid" || rs=1
+        sim ui "$udid" content_size large >/dev/null 2>&1; sim shutdown "$udid" >/dev/null 2>&1
+        return $rs
+    fi
     local st=0
     while IFS='|' read -r size state o args; do
         [ "$size" = "$last_size" ] || { sim ui "$udid" content_size "$size" >/dev/null 2>&1; last_size=$size; }
@@ -165,14 +278,14 @@ run_phone() {
         data=$(sim get_app_container "$udid" "$bundle" data 2>/dev/null)
         dump="$data/Documents/$dump_name"; rm -f "$dump"
         # shellcheck disable=SC2086
-        sim launch --terminate-running-process "$udid" "$bundle" -kitLayoutToken "$token" -kitLayoutState "$state" \
-            -kitLayoutOrientation "$o" $args >/dev/null 2>&1
+        sim launch --terminate-running-process "$udid" "$bundle" $launch_args -kitLayoutToken "$token" \
+            -kitLayoutState "$state" -kitLayoutOrientation "$o" $args >/dev/null 2>&1
         wait_for_dump "$dump" "$token" "$shot_timeout" || true
         dir="$out/$name/$size"; mkdir -p "$dir"; png="$dir/$state-$o.png"
-        sim io "$udid" screenshot "$png" >/dev/null 2>&1
+        screenshot "$udid" "$png"
         cp "$dump" "$dir/$state-$o.json" 2>/dev/null
         python3 "$KIT_DIR/tools/layout_rules.py" --rules "$rules" --dump "$dump" --state "$state" --orientation "$o" \
-            --token "$token" --where "$name / $size / $o / $state" || st=1
+            --token "$token" --text-size "$size" --where "$name / $size / $o / $state" || st=1
     done <<< "$shots"
     sim shutdown "$udid" >/dev/null 2>&1
     return $st
