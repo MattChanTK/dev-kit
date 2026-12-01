@@ -292,21 +292,27 @@ run_phone() {
     return $st
 }
 
+rm -rf build/layout-logs   # counts below are this run only
 mkdir -p "$out" build/layout-logs
 pids=() names=() watchers=()
 running() { local n=0 q; for q in "${pids[@]+"${pids[@]}"}"; do kill -0 "$q" 2>/dev/null && n=$((n + 1)); done; echo $n; }
 for p in "${phones[@]+"${phones[@]}"}"; do
     while [ "$(running)" -ge "$jobs" ]; do sleep 1; done
     log="build/layout-logs/$(echo "$p" | tr ' /()' '____').log"
-    ( run_phone "$p" > "$log" 2>&1 ) &
+    rm -f "$log.status"
+    # The phone's own exit status goes to a file: bash 3.2's `wait` can lose a long-finished job's status (127).
+    ( run_phone "$p" > "$log" 2>&1; echo $? > "$log.status" ) &
     pid=$!
     watch_phone "$pid" "$log" "$p" &
     watchers+=($!); pids+=("$pid"); names+=("$p")
 done
 st=0
 for i in "${!pids[@]}"; do
-    wait "${pids[$i]}" || st=1
-    grep -E '^(FAIL|WARN) ' "build/layout-logs/$(echo "${names[$i]}" | tr ' /()' '____').log" || true
+    wait "${pids[$i]}" 2>/dev/null
+    log="build/layout-logs/$(echo "${names[$i]}" | tr ' /()' '____').log"
+    grep -E '^(FAIL|WARN) ' "$log" || true
+    # No status file: the watchdog killed the phone (its FAIL line is in the log).
+    [ "$(cat "$log.status" 2>/dev/null)" = 0 ] || st=1
 done
 kill "${watchers[@]+"${watchers[@]}"}" 2>/dev/null
 passed=$(cat build/layout-logs/*.log 2>/dev/null | grep -c '^PASS ')

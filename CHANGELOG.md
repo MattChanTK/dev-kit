@@ -2,6 +2,7 @@
 
 ## v1.2.1 (2026-12-01)
 - `kit/ios/check_layouts.sh` makes `build/` before the simulator build: on a fresh clone the build log redirect failed and the run stopped with `LAYOUT BUILD FAILED` in 3 s.
+- `kit/ios/check_layouts.sh` exit status: each phone writes its status to `build/layout-logs/<phone>.log.status`; the run fails when one is missing or non-zero. Before, it used `wait`, which on macOS bash 3.2 lost a long-finished phone's status and exited 1 with `LAYOUT 220 passed, 0 failed`. Old phone logs are cleared first, so the counts are this run's.
 - Upgrade: `kit/tools/kit.sh update v1.2.1`.
 
 ## v1.2.0 (2026-12-01)
