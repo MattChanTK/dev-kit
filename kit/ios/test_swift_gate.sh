@@ -27,4 +27,11 @@ DECISION=wait "$gate" verdict >/dev/null; is "wait blocks" $? 1
 is "wait names the default mac pass" "$(DECISION=wait "$gate" verdict | grep -c 'Run kit/ios/mac_pass.sh')" 1
 is "wait names KIT_MAC_PASS_CMD" "$(DECISION=wait KIT_MAC_PASS_CMD=tools/mac_pass.sh "$gate" verdict | grep -c 'Run tools/mac_pass.sh')" 1
 DECISION=run SWIFT_RESULT=success "$gate" verdict >/dev/null; is "pass ok" $? 0
+o=$tmp/out
+: > "$o"; GITHUB_OUTPUT=$o PR= "$gate" ci-files; is "ci-files with no PR" "$(cat "$o")" app=true
+: > "$o"; GITHUB_OUTPUT=$o GITHUB_STEP_SUMMARY=$tmp/sum EVENT=pull_request APP_CHANGED=false "$gate" ci-check >/dev/null 2>&1
+is "ci-check outputs" "$(tr '\n' ' ' < "$o")" "decision=none skip_tests=false "
+is "ci-check summary" "$(cat "$tmp/sum")" "Swift gate: none"
+: > "$o"; GITHUB_OUTPUT=$o EVENT=pull_request APP_CHANGED=false SKIP_TESTS=true "$gate" ci-check >/dev/null 2>&1
+is "ci-check skip_tests input" "$(grep skip_tests "$o")" skip_tests=true
 [ $fails -eq 0 ] && echo "PASS $checks swift_gate checks" || { echo "FAIL $fails of $checks swift_gate checks"; exit 1; }

@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Make the digest
-        run: CHECKOUT="${CHECKOUT/#\~/$HOME}" tools/daily_data.sh "$RUNNER_TEMP/daily-digest.json"
+        run: CHECKOUT="${CHECKOUT/#\~/$HOME}" kit/tools/lane.sh light -- tools/daily_data.sh "$RUNNER_TEMP/daily-digest.json"
       - uses: actions/upload-artifact@v4
         with:
           name: daily-digest

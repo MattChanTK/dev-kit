@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.5 (2026-12-01)
+- `kit/tools/lane.sh quick -- cmd`: quick jobs (a few seconds: CI gates, status checks) get their own slots (`KIT_LANE_QUICK_SLOTS`, default 10). A full light lane never blocks them. First come, first served among quick jobs. A quick run over `KIT_LANE_QUICK_MAX_S` (default 30) is stopped with its whole process group and exits 124.
+- QA dashboard: quick runs show in the Light lane, on top, marked ⚡. The lane line counts them apart from the light slots.
+- `kit/tools/lint_ops.py workflows` (part of `all`): every `run:` step of a job that can run on the self-hosted runner (`runs-on` names `self-hosted` or `KIT_MAC_RUNNER`) must go through `kit/tools/lane.sh`. So every job on the Mac shows on the dashboard and queues with local runs. dev-kit's own templates are checked in its tests.
+- Templates now pass it. `swift.yml`: gate steps (`swift_gate.sh ci-files`, `ci-check`, new), Xcode select (`kit/ios/select_xcode.sh`, new) and the verdict run quick; Swift tests and recording the Mac pass run light; the layout check runs heavy. `tests.yml`: the secret scan runs light. `daily-data.yml`: the digest runs light.
+- Upgrade: `kit/tools/kit.sh update v0.7.5`, then copy the template changes into your `.github/workflows/` (keep your env values) or wrap your own Mac steps in `kit/tools/lane.sh`; `lint_ops.py` fails until you do.
+
 ## v0.7.4 (2026-12-01)
 - QA dashboard: three even columns on wide screens (one column below 1000 px). The old auto-fit grid left an empty fourth column on a wide window, kept open by the full-width Logs card.
 - QA dashboard Open PRs, with `KIT_DASHBOARD_REPOS` unset: every repo of the signed-in gh user (own and org, not archived, pushed in the last `KIT_DASHBOARD_ACTIVE_DAYS`, default 30) that has `kit/VERSION`, i.e. uses dev-kit, found again every 10 min. Before: only the repo it was installed from. Falls back to that repo if none are found or gh fails. A set `KIT_DASHBOARD_REPOS` still wins.

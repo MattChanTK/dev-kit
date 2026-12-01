@@ -152,10 +152,44 @@ with tempfile.TemporaryDirectory() as tmp:
     test("missing pointer fails when configured", any("BACKLOG.md" in f for f in f6))
     del os.environ["KIT_LINT_CHANGELOG_POINTER"]
 
+with tempfile.TemporaryDirectory() as tmp:
+    lo.ROOT = tmp
+    wf = write(tmp, ".github/workflows/ci.yml", textwrap.dedent("""\
+        name: ci
+        on: push
+        jobs:
+          mac:
+            runs-on: ${{ vars.KIT_MAC_RUNNER != '' && fromJSON('["self-hosted"]') || 'ubuntu-latest' }}
+            steps:
+              - uses: actions/checkout@v4
+              - run: kit/tools/lane.sh quick -- kit/ios/swift_gate.sh ci-check
+              - name: block
+                run: |
+                  set -e
+                  kit/tools/lane.sh heavy -- make
+              - run: tools/rogue.sh
+              - name: rogue block
+                run: |
+                  echo one
+                  tools/rogue.sh
+              - run: echo after
+          cloud:
+            runs-on: ubuntu-latest
+            steps:
+              - run: tools/fine-in-the-cloud.sh
+        """))
+    f7 = lo.lint_workflows([wf])
+    test("workflows: Mac job steps without lane.sh are flagged, lane steps and cloud jobs pass",
+         [f.split(":")[1] for f in f7] == ["13", "15", "18"] and all("'mac'" in f for f in f7))
+    test("workflows: found under .github/workflows", list(lo.find_workflow_files()) == [wf])
+
 # Self-check the kit tree (no project changelog required).
 lo.ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 test("kit tools and docs pass heavy", lo.lint_heavy() == [])
 test("kit tools pass bash32", lo.lint_bash32() == [])
+templates = [p for p in lo.find_workflow_files() if "/templates/" in p.replace(os.sep, "/")]
+if os.path.isdir(lo.repo_path("templates")):   # dev-kit itself; a project's own workflows are checked by its lint_ops run
+    test("kit workflow templates run every Mac step in a lane", templates and lo.lint_workflows(templates) == [])
 
 print(f"{'PASS' if failures == 0 else 'FAIL'} {count} lint_ops tests" + (f" ({failures} failed)" if failures else ""))
 raise SystemExit(1 if failures else 0)

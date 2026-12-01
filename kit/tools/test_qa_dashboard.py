@@ -272,6 +272,18 @@ def log_field():
     write_meta(me, "heavy", "running")
     return ok and status()["lanes"]["heavy"]["holders"][0]["log"] is None
 test("holder names its log file; no paths", log_field)
+
+
+def quick_rows():
+    parent = os.getppid()
+    write_meta(parent, "light", "running", command="long tests")
+    write_meta(me, "light", "running", command="gate", quick=True, started_at=time.time() - 1)
+    light = qd.lanes(LANES)["light"]
+    os.unlink(os.path.join(LANES, "meta", "%d.json" % parent))
+    write_meta(me, "heavy", "running")
+    return ([h["command"] for h in light["holders"]] == ["gate", "long tests"] and light["holders"][0]["quick"]
+            and not light["holders"][1]["quick"] and light["quick_slots"] == qd.quick_slot_count())
+test("quick (⚡) runs show in the light lane, on top", quick_rows)
 test("newest log is selected and its tail is scrubbed",
      lambda: (lambda l: l["selected"] == "new.log" and "line1" in l["tail"] and "sk-or" not in l["tail"]
               and "example.com" not in l["tail"])(status()["logs"]))

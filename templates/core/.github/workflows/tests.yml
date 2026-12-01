@@ -25,5 +25,5 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: python3 kit/tools/scan_secrets.py --all
+      - run: kit/tools/lane.sh light -- python3 kit/tools/scan_secrets.py --all
       - run: touch CLAUDE.local.md && kit/tools/lane.sh light -- kit/tools/check.sh
