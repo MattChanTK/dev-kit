@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.2 (2026-12-01)
+- `kit/tools/qa.sh release NAME` (and the `qa.sh NAME` shortcut): refuses a dirty tree (uncommitted or untracked files) with NO-GO before taking a lane, and stops at the first failed step (the rest print `skip:`). Before, it ran every step, so a failed test still ran a long layout check. `--print-plan` says so. Tests in `kit/tools/test_qa.sh`.
+- Upgrade: `kit/tools/kit.sh update v1.1.2`. Nothing else; order `KIT_QA_RELEASE_<NAME>` cheap steps first.
+
 ## v1.1.1 (2026-12-01)
 - The check that dev-kit's workflow templates (`templates/*/.github/workflows/`) run every Mac step in a lane moved out of `kit/tools/test_lint_repo.py` into `tests/test_workflow_templates.py`, outside `kit/`, so it is never copied into projects. dev-kit's `test.yml` runs it. Before, it ran in any repo with a `templates/` folder and failed a project that keeps app content there.
 - `kit/tools/check.sh` always runs `lint_repo.py workflows` (this repo's own Mac CI steps in a lane; nothing to check without `.github/workflows`). Before, a project ran it only if it added it to `KIT_CHECKS`.
