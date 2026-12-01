@@ -1,0 +1,69 @@
+# CI
+
+## Workflows a project gets
+| Template | Check name | Runs |
+|---|---|---|
+| `templates/core/.github/workflows/tests.yml` | `tests` | secret scan + `check.sh`, in a light lane |
+| 📱 `templates/ios/.github/workflows/swift.yml` | `swift ready` | Swift tests, unsigned Debug (and by dispatch Release and layouts) on a Mac |
+| `templates/daily/.github/workflows/daily-data.yml` | (opt-in) | keyed data for a daily bot, see [Daily bot](daily-bot.md) |
+
+Make `tests` (and `swift ready` for iOS) required on main: `kit/tools/protect_main.sh --apply`.
+
+## Where jobs run
+By default all CI runs on GitHub-hosted Linux (`ubuntu-latest`). A project can opt in to its own Mac 🍎 as a self-hosted runner. The choice is made per job by one expression in the workflow:
+
+```mermaid
+flowchart TB
+    ev["PR or push"] --> p{"repo private?"}
+    p -->|"no (public)"| gh["GitHub-hosted<br/>ubuntu-latest"]
+    p -->|"yes"| v{"Actions variable<br/>KIT_MAC_RUNNER set?"}
+    v -->|"no"| gh
+    v -->|"yes"| l{"PR has label<br/>ci-on-github?"}
+    l -->|"yes"| gh
+    l -->|"no"| mac["self-hosted Mac 🍎<br/>(waits while it sleeps)<br/>every step in a lane"]
+```
+
+## Self-hosted Mac runner (optional, 🍎, private repos only)
+`kit/tools/mac_runner.sh` installs a GitHub Actions runner as a launchd service in `~/actions-runners/<repo>` and sets the repo's `KIT_MAC_RUNNER` variable.
+
+```bash
+kit/tools/mac_runner.sh register owner/repo [label]   # install runner + set variable (refuses public repos)
+kit/tools/mac_runner.sh enable owner/repo [label]     # runner already there: set variable only
+kit/tools/mac_runner.sh audit                         # list runners, flag any on a non-private repo
+kit/tools/mac_runner.sh remove owner/repo             # stop, unregister, clear variable
+```
+Set the variable before the PR that adds the workflow merges, or CI goes to GitHub-hosted.
+
+**Never put a self-hosted runner on a public repo.** A pull request from a fork can change the workflow and run any code on that machine. Guards: `register` refuses non-private repos, `audit` flags them, `push.sh` refuses to push from such a checkout. Before making a repo public, run `mac_runner.sh remove`.
+
+Because CI on the Mac shares the machine with local work, every step of a self-hosted job goes through `lane.sh` (enforced by `lint_ops.py workflows`): `tests` in light, gates in quick, builds in heavy. So CI jobs queue with local runs and show on the dashboard.
+
+Workflows never run `git config --global`: on a self-hosted machine that would change the owner's git identity. They set `GIT_AUTHOR_*` / `GIT_COMMITTER_*` env instead.
+
+## 📱 The Swift merge gate
+GitHub macOS minutes are costly and Macs sleep, so Swift checks don't run on every push. A few-second gate (`kit/ios/swift_gate.sh`, quick lane) decides, and `swift ready` is the one required check.
+
+```mermaid
+flowchart TB
+    pr["PR event"] --> ch{"app files changed?<br/>(KIT_APP_FILE_RE)"}
+    ch -->|"no"| none["none: swift ready passes"]
+    ch -->|"yes"| sk{"skip-swift label?<br/>(owner only)"}
+    sk -->|"yes"| ov["override: passes"]
+    sk -->|"no"| note{"mac-pass git note<br/>for this tree?"}
+    note -->|"yes"| skip["skip: passes"]
+    note -->|"no"| lab{"run-swift-checks label<br/>just added?"}
+    lab -->|"no"| wait["wait: swift ready red<br/>(merge blocked)"]
+    lab -->|"yes"| run["run: Swift tests + unsigned Debug<br/>on Mac (heavy lane)"]
+    run -->|"pass"| ok["swift ready green<br/>+ note written for tree"]
+```
+
+Two ways to get a pass:
+1. On a clean Mac checkout of the PR head, run `kit/ios/mac_pass.sh`. It runs `KIT_TEST_CMD` and an unsigned Debug build, then pushes a git note (`refs/notes/mac-pass`) for that tree. Then add the `run-swift-checks` label: the gate sees the note and skips the Mac job.
+2. Add `run-swift-checks` without a note: the Mac job runs once.
+
+A later push needs the label re-added or a new mac pass. Add the label once, after the push, as its own step (pushing and labelling at the same moment can leave a cancelled run). `ci-on-github` runs on GitHub-hosted, where Swift tests are skipped, so it never counts as a Swift pass.
+
+Release builds 📱: `kit/ios/build.sh Debug` and `Release` stamp the SHA they built; `release_check.sh same-sha` checks both match before an upload. `kit/ios/testflight.sh` uploads with the next build number from App Store Connect.
+
+---
+[Guide index](README.md)
