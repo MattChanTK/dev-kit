@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.1 (2026-12-01)
+- `kit/tools/test_lane.sh`: the nested-log and prune checks use their own log dirs. They counted files in a dir that earlier background test runs could still write to, so they failed on a busy Mac runner.
+- Upgrade: `kit/tools/kit.sh update v0.7.1`.
+
 ## v0.7.0 (2026-12-01)
 - `templates/core/.github/workflows/tests.yml`: `check.sh` runs through `kit/tools/lane.sh light`. On a self-hosted runner the CI job now queues with local runs (Claude sessions, terminal) and shows on the QA dashboard. Steps inside that call `lane.sh light` again take no second slot.
 - QA dashboard: each lane row starts with who started it; a GitHub job is a link to its run. One line under each lane title says what it is for (heavy: one run at a time; light: up to N at once).
