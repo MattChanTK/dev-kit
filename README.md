@@ -16,7 +16,8 @@ Works on macOS or Linux. Core needs bash, git, Python 3 and the `gh` CLI. Nothin
 ## How projects use it
 Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen only when that project runs `kit/tools/kit.sh update`, so a new release never disturbs a project by surprise.
 
-- **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>`. Adds `kit/` (core only), plus `CLAUDE.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json` where missing. iOS app: `./install.sh <repo> --ios` also adds `kit/ios/`, the `templates/ios/` files and an iOS section in CLAUDE.md.
+- **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>`. Adds `kit/` (core only), plus `AGENTS.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json`, `.gemini/settings.json` where missing. iOS app: `./install.sh <repo> --ios` also adds `kit/ios/`, the `templates/ios/` files and an iOS section in AGENTS.md.
+- **Agent rules, one copy:** the rules live in `AGENTS.md`, which Antigravity, Codex, Cursor and most agents read. `CLAUDE.md` is a symlink to it (Claude Code), and `.gemini/settings.json` sets `context.fileName` to `AGENTS.md` (Gemini CLI). No `GEMINI.md`: Antigravity loads it on top of AGENTS.md, so a copy or link would load the rules twice. `kit/tools/agent_rules.sh` sets this up (moves an existing CLAUDE.md to AGENTS.md); `--check` is part of `check.sh`. Edit AGENTS.md only.
 - **Upgrade:** in the project, `kit/tools/kit.sh status` then `kit/tools/kit.sh update [tag]`. Refuses when kit/ has unsent local edits. Keeps `kit/ios/` only where it already exists.
 - **Contribute:** fix in the project's kit/, then `kit/tools/kit.sh contribute <branch>` pushes a dev-kit branch based on the pinned tag. Open a PR here; after merge, tag a release.
 - **Release:** in the PR, bump `kit/VERSION` and add a `## vX.Y.Z` entry at the top of CHANGELOG.md. On merge, CI runs the kit tests on Linux and macOS, then its `release` job tags it and makes a GitHub release (no tag if either is red; manual fallback: Actions > release > Run workflow). Semver: patch = fix, minor = new tool or option, major = a change a project must act on (renamed setting, moved file).
@@ -25,7 +26,8 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | Path | What |
 |---|---|
 | `kit/tools/commit.sh`, `push.sh` | commit only named files with secret scan + attribution; push after listing and scanning |
-| `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values, git email, key shapes |
+| `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values (more env files, e.g. `.env`, via `KIT_SECRET_ENV_FILES`), git email, key shapes |
+| `kit/tools/agent_rules.sh` | one copy of the agent rules: AGENTS.md, CLAUDE.md a symlink to it; `--check` reports only |
 | `kit/tools/scrub_report.py` | scrub keys, tokens, emails, device IDs from logs |
 | `kit/tools/worktree.sh` | one worktree per session; prune when merged (squash aware) |
 | `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share one machine, plus quick slots (⚡, 30 s cap) for few-second jobs like CI gates; `lint_ops.py workflows` makes every self-hosted CI step use one; each run's output is also saved to `~/qa-logs/lane-*.log` for the dashboard |
@@ -39,7 +41,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/lint_ops.py` | bash 3.2 empty-array expansions (the bash macOS ships), changelog date headings (optional colon), self-hosted workflow steps outside `lane.sh`, and for iOS projects unguarded `xcodebuild` / `simctl` / `check_layouts.sh`. Config: `KIT_LINT_SHELL_DIRS`, `KIT_LINT_HEAVY_ALLOW`, `KIT_LINT_CHANGELOG`, `KIT_LINT_CHANGELOG_POINTER` |
 | `kit/tools/layout_rules.py` | generic layout check: element frames (a dump) against a rules file (required, hidden, flush to an edge, no overlap, equal inset, gap, tap size), orientation-aware |
 | `kit/tools/mac_runner.sh` | optional self-hosted Mac runner for a private repo (macOS host only; see below) |
-| `templates/core/` | `tests.yml` workflow, CLAUDE.md rules (caveman talk, short sessions, worktrees, merge gate), docs skeleton, kit.env.example |
+| `templates/core/` | `tests.yml` workflow, AGENTS.md rules (caveman talk, short sessions, worktrees, merge gate), `.gemini/settings.json`, docs skeleton, kit.env.example |
 | `templates/daily/` | Opt-in `daily-data.yml`: a daily run's keyed data (admin API, TestFlight) made on the self-hosted runner as a scrubbed artifact ([guide: daily bot](docs/guide/daily-bot.md)) |
 | `templates/claude-user-settings.example.json` | `~/.claude/settings.json` autoMode soft_deny + environment pattern |
 | `docs/guide/` | the guide: install, session flow, lanes, QA, CI, releases, daily bot, troubleshooting (Mermaid diagrams) |
@@ -54,7 +56,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `run-swift-checks` label gate |
 | `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta (`--wait-for-review-slot` polls when another build is already in review; never withdraws it) |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
-| `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), CLAUDE.md iOS section, new-testers text |
+| `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), AGENTS.md iOS section, new-testers text |
 
 ## Self-hosted Mac runner (optional; macOS host, private repos only)
 Off by default: CI runs on GitHub-hosted Linux. Setup, guards and the never-on-a-public-repo rule: [guide: CI](docs/guide/ci.md).
@@ -62,4 +64,4 @@ Off by default: CI runs on GitHub-hosted Linux. Setup, guards and the never-on-a
 ## Future work (contributions welcome)
 - **Linux self-hosted runner.** `mac_runner.sh` is macOS only (launchd, osx-arm64 package). A Linux version would install the runner as a systemd service with the same private-repo guards. Wanted from someone who runs CI on their own Linux box: build it, test it there, open a PR.
 
-Per-repo settings: `kit.env` (tracked). Secrets: `.env.local`, `CLAUDE.local.md` (git-ignored). Never commit secrets here.
+Per-repo settings: `kit.env` (tracked). Secrets: `.env.local` (or the files in `KIT_SECRET_ENV_FILES`), `CLAUDE.local.md` (git-ignored). Never commit secrets here.
