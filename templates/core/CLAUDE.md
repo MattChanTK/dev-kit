@@ -46,7 +46,7 @@ A layout-check failure (missing dump, timeout) is real: bring it to {{OWNER}}, d
 - `docs/GLOSSARY.md`, `docs/CODE_OVERVIEW.md`, `docs/code/`, `docs/TESTING.md`.
 
 ## Shortcuts
-- `kit/tools/check.sh`: every fast test (kit tools + `KIT_CHECKS`). Runs freely.
+- `kit/tools/check.sh`: every fast test (`KIT_CHECKS`, plus kit self-tests when kit/ changed). Runs freely.
 - `kit/tools/commit.sh "message" file…`: stages only the named files, secret-scans, commits with the attribution line.
 - `kit/tools/push.sh`: lists outgoing commits, scans, pushes. Ask first.
 - `kit/tools/worktree.sh create|list|remove|prune`.
