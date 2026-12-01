@@ -3,7 +3,11 @@
 # then records the pass for HEAD's tree as a git note (refs/notes/mac-pass) and pushes that note.
 # A PR whose head has the same tree then skips the Swift workflow's Mac job, saving GitHub macOS minutes.
 # GitHub runs that job only once a PR has the run-swift-checks label. Needs a clean checkout (the tree tested is the tree recorded). Pushes only the note, never a branch.
-# --no-push: record the note locally only. 
+# --no-push: record the note locally only. Tested by kit/ios/test_mac_pass.sh.
+# Optional reuse (kit.env; each runs with bash in the tree, on a clean checkout, so a stamp keyed by the tree is safe):
+#   KIT_MAC_PASS_REUSE_TESTS   exit 0: KIT_TEST_CMD already passed on this tree; stdout (one line) is shown
+#   KIT_MAC_PASS_REUSE_DEBUG   exit 0: the unsigned Debug build already passed on this tree
+#   KIT_MAC_PASS_AFTER_DEBUG   runs after the Debug build passes here (e.g. write the stamp REUSE_DEBUG reads)
 set -uo pipefail
 source "$(dirname "$0")/../tools/lib.sh"
 push=1
@@ -19,10 +23,16 @@ tree=$(git rev-parse 'HEAD^{tree}')
 commit=$(git rev-parse --short HEAD)
 
 if [ -z "${MAC_PASS_SKIP_RUN:-}" ]; then   # test hook only
-    result=$(bash -c "${KIT_TEST_CMD:-tools/test.sh}" 2>&1); status=$?
-    [ $status -eq 0 ] || { echo "$result" | tail -20; echo "Tests failed: no Mac pass"; exit 1; }
-    echo "Tests passed"
-    {
+    if [ -n "${KIT_MAC_PASS_REUSE_TESTS:-}" ] && line=$(bash -c "$KIT_MAC_PASS_REUSE_TESTS" 2>/dev/null); then
+        echo "Tests passed (${line:-reused})"
+    else
+        result=$(bash -c "${KIT_TEST_CMD:-tools/test.sh}" 2>&1); status=$?
+        [ $status -eq 0 ] || { echo "$result" | tail -20; echo "Tests failed: no Mac pass"; exit 1; }
+        echo "Tests passed"
+    fi
+    if [ -n "${KIT_MAC_PASS_REUSE_DEBUG:-}" ] && bash -c "$KIT_MAC_PASS_REUSE_DEBUG" >/dev/null 2>&1; then
+        echo "DEBUG BUILD SUCCEEDED (reused)"
+    else
         mkdir -p build
         "$KIT_DIR/ios/xcodebuild.sh" -project "$KIT_XCODE_PROJECT" -scheme "$KIT_SCHEME" -configuration Debug \
             -destination 'generic/platform=iOS' -derivedDataPath build \
@@ -33,7 +43,8 @@ if [ -z "${MAC_PASS_SKIP_RUN:-}" ]; then   # test hook only
             echo "Debug build failed: no Mac pass"; exit 1
         fi
         echo "DEBUG BUILD SUCCEEDED"
-    }
+        [ -z "${KIT_MAC_PASS_AFTER_DEBUG:-}" ] || bash -c "$KIT_MAC_PASS_AFTER_DEBUG" || true
+    fi
 fi
 
 xcode=$("$KIT_DIR/ios/xcodebuild.sh" -version 2>/dev/null | head -1)

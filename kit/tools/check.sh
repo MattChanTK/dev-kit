@@ -1,5 +1,6 @@
 #!/bin/bash
 # Every fast test, one line per suite plus failures. Suites: KIT_CHECKS in kit.env, one command per line.
+# Always: changelog size, agent rules file, lint_repo.py workflows (Mac CI steps in a lane).
 # Runs the kit's own tool tests (via run_kit_test.sh, a clean env) only when kit/ changed (kit_selftest.sh;
 # KIT_SELFTEST=1 forces them). Exits 1 if any suite fails.
 set -o pipefail
@@ -15,6 +16,8 @@ kit_test() { run "Kit:    " "$KIT_DIR/tools/run_kit_test.sh" "$@"; }
 [ -f docs/CHANGELOG.md ] && run "Kit:    " python3 $KIT_DIR/tools/roll_changelog.py --check
 # One copy of the agent rules (AGENTS.md; CLAUDE.md a link to it; no GEMINI.md).
 { [ -e AGENTS.md ] || [ -e CLAUDE.md ]; } && run "Kit:    " "$KIT_DIR/tools/agent_rules.sh" --check .
+# Every Mac step of this repo's own CI goes through a lane (no-op without .github/workflows).
+run "Kit:    " python3 $KIT_DIR/tools/lint_repo.py workflows
 selftest=$("$KIT_DIR/tools/kit_selftest.sh")
 if [ "${selftest%% *}" != skip ]; then   # unsure = run
     kit_test python3 -I $KIT_DIR/tools/test_kit_env.py
@@ -39,6 +42,7 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
     if [ -d "$KIT_DIR/ios" ]; then
         for t in "$KIT_DIR"/ios/test_*.py; do kit_test python3 -I "$t"; done
         kit_test $KIT_DIR/ios/test_swift_gate.sh
+        kit_test $KIT_DIR/ios/test_mac_pass.sh
         kit_test $KIT_DIR/ios/test_check_layouts.sh
         kit_test $KIT_DIR/ios/test_testflight_guard.sh
     fi
