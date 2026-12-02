@@ -8,7 +8,7 @@ flowchart LR
     wt --> edit["edit code + docs"]
     edit --> chk["check.sh<br/>(KIT_CHECKS, + kit tests if kit/ changed)"]
     chk -->|"red"| edit
-    chk -->|"green"| cm["commit.sh 'msg' files<br/>(named files only, secret scan,<br/>attribution line)"]
+    chk -->|"green"| cm["commit.sh 'msg' files<br/>(named files only, secret scan)"]
     cm --> push["push.sh<br/>(list commits, scan, push)"]
     push --> pr["pull request"]
     pr --> ci["CI: tests<br/>(+ swift ready 📱)"]
@@ -18,7 +18,7 @@ flowchart LR
 
 - `worktree.sh create <name>`: one hidden root (`KIT_WORKTREE_ROOT`, default `~/Projects/.kit-worktrees`). Reuses an existing tree of that name.
 - `worktree.sh prune`: removes a worktree only when its branch is merged (squash merges included) and the tree is clean. `remove <name>` refuses a dirty tree without `--force`.
-- `commit.sh` stages only the files you name, so another session's half-done work is never swept into your commit.
+- `commit.sh` stages only the files you name, so another session's half-done work is never swept into your commit. No Co-authored-by trailer unless `KIT_ATTRIBUTION` is set in kit.env or the environment, or you pass `--co-author "Name <email>"`. The old default was `Co-Authored-By: Claude <noreply@anthropic.com>`. Put that string in `KIT_ATTRIBUTION` to opt back in.
 - `push.sh` refuses to push from a checkout whose repo has a self-hosted runner on this machine and is not private (see [CI](ci.md#self-hosted-mac-runner-optional--private-repos-only)).
 - `protect_main.sh` (dry run by default, `--apply` to write) sets a branch ruleset on main: no deletion, no force-push, required checks from `KIT_REQUIRED_CHECKS`. A private repo on a free plan can't enforce rulesets; the tool says so.
 

@@ -2,7 +2,8 @@
 
 ## v1.3.1 (2026-12-02)
 - `templates/core/AGENTS.md` (the rules file; `CLAUDE.md` is a symlink to it): feature and fix PRs add a test that fails if the change breaks. Strongly recommended, not a gate. Skip when overkill (tiny, docs, tooling, hard-to-test UI) and say why in the PR. `templates/core/docs/TESTING.md` points at that rule.
-- Upgrade: `kit/tools/kit.sh update v1.3.1`. Optional: copy the new line into your AGENTS.md. `kit.sh update` does not overwrite an existing one.
+- Behaviour change: `commit.sh` and `kit.sh contribute` no longer add `Co-authored-by: Claude <noreply@anthropic.com>` by default. No trailer unless `KIT_ATTRIBUTION` is set (environment or kit.env) or you pass `commit.sh --co-author "Name <email>"` (that flag overrides `KIT_ATTRIBUTION` for one commit). Opt back in: `KIT_ATTRIBUTION="Co-Authored-By: Claude <noreply@anthropic.com>"` in kit.env. A kit.env that already sets it is unchanged (`kit.sh update` does not touch kit.env). `templates/core/kit.env.example` no longer sets it. Test: `kit/tools/test_commit.sh`.
+- Upgrade: `kit/tools/kit.sh update v1.3.1`. Optional: copy the new AGENTS.md line into yours. To keep the Claude trailer, set `KIT_ATTRIBUTION` as above if your kit.env does not already.
 
 ## v1.3.0 (2026-12-01)
 - **Add-on settings files.** Core still reads `kit.env`. When an add-on is installed (`kit/ios/` exists), the tools also read its own optional `kit.ios.env` right after `kit.env` and before `.env.local`: `lib.sh` for the bash tools, `kit_env.py` for Python (one bash read of both files, then the process environment still wins). A key set in both files takes the `kit.ios.env` value, so an uncommented line there overrides `kit.env`. Nothing is read without the add-on. Same name for future add-ons: `kit.<addon>.env`.

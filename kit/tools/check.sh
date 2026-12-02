@@ -28,6 +28,7 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
     kit_test $KIT_DIR/tools/test_lane.sh
     kit_test $KIT_DIR/tools/test_qa.sh
     kit_test $KIT_DIR/tools/test_kit.sh
+    kit_test $KIT_DIR/tools/test_commit.sh
     kit_test $KIT_DIR/tools/test_runner_guard.sh
     kit_test $KIT_DIR/tools/test_protect_main.sh
     kit_test python3 -I $KIT_DIR/tools/test_lint_repo.py

@@ -29,7 +29,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 ## What's inside: core (every project)
 | Path | What |
 |---|---|
-| `kit/tools/commit.sh`, `push.sh` | commit only named files with secret scan + attribution; push after listing and scanning |
+| `kit/tools/commit.sh`, `push.sh` | commit only named files with secret scan; push after listing and scanning. No Co-authored-by trailer unless `KIT_ATTRIBUTION` is set or you pass `commit.sh --co-author "Name <email>"` |
 | `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values (more env files, e.g. `.env`, via `KIT_SECRET_ENV_FILES`), git email, key shapes |
 | `kit/tools/agent_rules.sh` | one copy of the agent rules: AGENTS.md, CLAUDE.md a symlink to it; `--check` reports only |
 | `kit/tools/scrub_report.py` | scrub keys, tokens, emails, device IDs from logs |
@@ -75,4 +75,4 @@ Off by default: CI runs on GitHub-hosted Linux. Setup, guards and the never-on-a
 ## Future work (contributions welcome)
 - **Linux self-hosted runner.** `setup_mac_runner.sh` is macOS only (launchd, osx-arm64 package). A Linux version would install the runner as a systemd service with the same private-repo guards. Wanted from someone who runs CI on their own Linux box: build it, test it there, open a PR.
 
-Per-repo settings: `kit.env` (tracked), plus `kit.ios.env` for the iOS add-on (read after `kit.env`, so it wins on a key in both). Secrets: `.env.local` (or the files in `KIT_SECRET_ENV_FILES`), `CLAUDE.local.md` (git-ignored). Never commit secrets here.
+Per-repo settings: `kit.env` (tracked), plus `kit.ios.env` for the iOS add-on (read after `kit.env`, so it wins on a key in both). Secrets: `.env.local` (or the files in `KIT_SECRET_ENV_FILES`), `CLAUDE.local.md` (git-ignored). Never commit secrets here. `KIT_ATTRIBUTION` is optional. Unset, `commit.sh` and `kit.sh contribute` add no Co-authored-by trailer. Opt in with `KIT_ATTRIBUTION="Co-Authored-By: Claude <noreply@anthropic.com>"` in `kit.env`, or `commit.sh --co-author "Name <email>"` for one commit.
