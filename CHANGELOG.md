@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.0 (2026-12-01)
+- **Add-on settings files.** Core still reads `kit.env`. When an add-on is installed (`kit/ios/` exists), the tools also read its own optional `kit.ios.env` right after `kit.env` and before `.env.local`: `lib.sh` for the bash tools, `kit_env.py` for Python (one bash read of both files, then the process environment still wins). A key set in both files takes the `kit.ios.env` value, so an uncommented line there overrides `kit.env`. Nothing is read without the add-on. Same name for future add-ons: `kit.<addon>.env`.
+- `install.sh --ios` copies `templates/ios/kit.ios.env` (commented iOS defaults) to the project root; it never overwrites an existing one. The iOS block moved out of `templates/core/kit.env.example`. `kit.sh update` does not touch project env files.
+- Existing apps keep working: iOS keys already in `kit.env` (`KIT_XCODE_PROJECT`, `KIT_SCHEME`, `KIT_LAYOUT_*`, `KIT_MAC_PASS_*`, ...) are read as before. Move them to `kit.ios.env` when you like.
+- TestFlight What to Test is each app's own text. `kit/ios/testflight_beta.py` refuses an external submit only when the build's en-US What to Test is missing or blank. Apple's 4000-character cap is unchanged. The getting-started footer still appends as before. `testflight_notes.py` and `testflight_beta.py` now load the project's settings files themselves.
+- A recommended heading-plus-bullets template is in `templates/ios/AGENTS.ios.md`. Set `KIT_WHAT_TO_TEST_LINT=1` in `kit.ios.env` to enforce it (heading and bullets in the app's own notes, before the footer; no PR numbers, ticket ids, or SHA-like tokens). Optional `KIT_WHAT_TO_TEST_FORBID` is a comma list of extra forbidden words, used only when that lint is on.
+- `python3 kit/ios/testflight_notes.py --lint <file>` prints the character count and the recommended-template result, with no network. It exits nonzero only when the lint is enabled.
+- Upgrade: `kit/tools/kit.sh update v1.3.0`. For every iOS app, `kit/ios/testflight_beta.py` now refuses an external submit if the build's en-US What to Test is missing or blank; the order is upload → notes → beta (it exits before adding the build to any group). For the commented iOS defaults in an existing app, copy `templates/ios/kit.ios.env` from dev-kit to the project root once (never overwritten by the kit). Check that no uncommented line in a new `kit.ios.env` unintentionally overrides a `kit.env` value.
+
 ## v1.2.2 (2026-12-02)
 - `kit/ios/test_check_layouts.sh` "per-phone hard limit": checks only its own fake hung phone (`sleep 61`, by pid). Before, it counted every `sleep 61` on the machine with `pgrep`, so two kit test runs at once on the dev Mac (two PRs' CI) failed each other.
 - Upgrade: `kit/tools/kit.sh update v1.2.2`. Test-only; nothing to change.

@@ -3,13 +3,24 @@
 
     python3 kit/ios/testflight_notes.py <text file>                  # the latest upload on App Store Connect
     python3 kit/ios/testflight_notes.py <build number> <text file>   # another build
+    python3 kit/ios/testflight_notes.py --lint <text file>           # compose and lint only: no network
 
 The text file says what's new in this build; the getting-started text for new testers (docs/testflight_new_testers.txt)
-is added after it every time. Finds the build (waits up to 10 minutes for Apple to list it), then adds or replaces its en-US text. Uses the same
+is added after it every time. Each app writes its own notes. A recommended heading-plus-bullets template is in
+templates/ios/AGENTS.ios.md. Apple's 4000-character limit always applies.
+
+By default there are no format rules. Set KIT_WHAT_TO_TEST_LINT=1 in kit.ios.env to enforce the recommended
+template: a "What's new in this beta" heading and at least one "- " or "• " bullet in the app's own notes (before
+the footer); no "#12", "PR 12", ticket ids like ABC-123, or SHA-like hex tokens. Optional KIT_WHAT_TO_TEST_FORBID
+is a comma-separated list of extra forbidden words (only when the lint is on). The lint can false-positive on
+words like COVID-19, ISO-8601, or cafe123. --lint always prints the character count and the recommended-template
+result; it exits nonzero only when the lint is enabled. It does not talk to App Store Connect.
+Finds the build (waits up to 10 minutes for Apple to list it), then adds or replaces its en-US text. Uses the same
 key as kit/ios/pull_testflight_feedback.py. It's what testers see: ask the user first.
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -17,6 +28,9 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from kit_env import load_kit_env  # noqa: E402
+load_kit_env()   # KIT_WHAT_TO_TEST_* from kit.env / kit.ios.env
 import asc_build_number  # noqa: E402
 import pull_testflight_feedback as asc  # noqa: E402
 
@@ -24,6 +38,55 @@ LOCALE = "en-US"
 WAIT_SECONDS, POLL_SECONDS = 600, 20
 MAX_TEXT_CHARACTERS = 4000   # App Store Connect's limit for What to Test
 NEW_TESTERS_FILE = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "testflight_new_testers.txt")
+HEADING = "What's new in this beta"
+TICKET_RE = re.compile(r"\b[A-Z]{2,5}-\d+\b")
+PR_RE = re.compile(r"\bPR\s+\d+\b", re.I)
+HASH_NUM_RE = re.compile(r"#\d{2,}")
+# SHA-like: 7-40 hex characters, at least one digit, at least one letter (so "defaced" and "1234567" pass).
+SHA_RE = re.compile(r"\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b", re.I)
+BULLET_RE = re.compile(r"(?m)^[-•] ")
+
+
+def forbid_words(raw=None):
+    """Words from KIT_WHAT_TO_TEST_FORBID (comma-separated). Empty if unset."""
+    if raw is None:
+        raw = os.environ.get("KIT_WHAT_TO_TEST_FORBID", "")
+    return [w.strip() for w in raw.split(",") if w.strip()]
+
+
+def lint_enabled(raw=None):
+    """True when kit.ios.env (or kit.env) sets KIT_WHAT_TO_TEST_LINT to 1, true, or yes."""
+    if raw is None:
+        raw = os.environ.get("KIT_WHAT_TO_TEST_LINT", "")
+    return raw.strip().lower() in ("1", "true", "yes")
+
+
+def lint_what_to_test(text, forbid=None, notes=None):
+    """Problems in What to Test text. An empty list means it passes. No I/O.
+
+    Heading and bullets are checked on notes (the app's own file, before the footer is added)
+    when notes is given, otherwise on text. Forbid rules run on text (the composed notes+footer
+    when that is what was passed).
+    """
+    text = text or ""
+    structure = notes if notes is not None else text
+    problems = []
+    if HEADING not in structure:
+        problems.append('needs a "What\'s new in this beta" heading')
+    if not BULLET_RE.search(structure):
+        problems.append("needs at least one bullet starting with '- ' or '• '")
+    if HASH_NUM_RE.search(text):
+        problems.append("forbids '#<number>'")
+    if PR_RE.search(text):
+        problems.append("forbids 'PR <number>'")
+    if TICKET_RE.search(text):
+        problems.append("forbids ticket ids like ABC-123")
+    if SHA_RE.search(text):
+        problems.append("forbids SHA-like hex tokens")
+    for word in forbid or []:
+        if re.search(r"\b" + re.escape(word) + r"\b", text, re.I):
+            problems.append(f"forbids {word!r} (KIT_WHAT_TO_TEST_FORBID)")
+    return problems
 
 
 def full_text(whats_new, new_testers):
@@ -63,11 +126,56 @@ def send(method, path, body, auth):
         sys.exit(f"App Store Connect said HTTP {code}: {text[:400]}")
     return json.loads(text) if text else {}   # adding to a group answers 204, no body
 
-def main(argv):
-    if len(argv) not in (1, 2):
+
+def parse_args(argv):
+    if argv and argv[0] in ("-h", "--help"):
         sys.exit(__doc__)
-    number = argv[0] if len(argv) == 2 else str(asc_build_number.latest_uploaded())
-    text = full_text(open(argv[-1]).read(), open(NEW_TESTERS_FILE).read())
+    if argv and argv[0] == "--lint":
+        if len(argv) != 2:
+            sys.exit(__doc__)
+        return True, None, argv[1]
+    if len(argv) == 1:
+        return False, None, argv[0]
+    if len(argv) == 2:
+        return False, argv[0], argv[1]
+    sys.exit(__doc__)
+
+
+def lint_cli(path, forbid=None, require=False):
+    """Compose and report the recommended-template result. No network.
+
+    Always prints the character count and PASS or FAIL. Exits 1 only when require
+    is true (KIT_WHAT_TO_TEST_LINT is on) and the text fails the recommended rules.
+    """
+    whats = open(path).read()
+    text = full_text(whats, open(NEW_TESTERS_FILE).read())
+    problems = lint_what_to_test(text, forbid, notes=whats)
+    print(f"What to Test: {len(text)} characters")
+    if problems:
+        for problem in problems:
+            print(f"FAIL {problem}")
+        if require:
+            raise SystemExit(1)
+        print("advisory only; set KIT_WHAT_TO_TEST_LINT=1 to make this fail the command")
+        return
+    print("PASS")
+
+
+def main(argv):
+    lint_only, number, path = parse_args(argv)
+    forbid = forbid_words()
+    require = lint_enabled()
+    if lint_only:
+        lint_cli(path, forbid, require)
+        return
+    if number is None:
+        number = str(asc_build_number.latest_uploaded())
+    whats = open(path).read()
+    text = full_text(whats, open(NEW_TESTERS_FILE).read())
+    if require:
+        problems = lint_what_to_test(text, forbid, notes=whats)
+        if problems:
+            sys.exit("What to Test failed lint: " + "; ".join(problems))
     env = {**asc.load_env(), **{k: v for k, v in os.environ.items() if k.isupper()}}
     key_id, issuer, bundle = env.get("ASC_KEY_ID"), env.get("ASC_ISSUER_ID"), env.get("APPLE_BUNDLE_ID")
     if not (key_id and issuer and bundle):

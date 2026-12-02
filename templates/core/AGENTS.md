@@ -2,7 +2,7 @@
 
 {{One line: what this repo is, stack, platform.}}
 Rules for every coding agent (Claude Code, Antigravity, Gemini CLI, Codex, Cursor…). Edit AGENTS.md only: `CLAUDE.md` is a symlink to it and `.gemini/settings.json` points Gemini CLI here (`kit/tools/agent_rules.sh --check`). No GEMINI.md: Antigravity would load it on top of this file.
-Shared tooling: `kit/` = dev-kit at the tag in `kit/VERSION` (see Kit below). Settings the tools read: `kit.env`. Secrets: git-ignored `.env.local` and `CLAUDE.local.md`, never committed.
+Shared tooling: `kit/` = dev-kit at the tag in `kit/VERSION` (see Kit below). Settings the tools read: `kit.env` (plus `kit.ios.env` for the iOS add-on). Secrets: git-ignored `.env.local` and `CLAUDE.local.md`, never committed.
 File map: docs/CODE_OVERVIEW.md and docs/code/ (keep updated when files change).
 Words with a set meaning: docs/GLOSSARY.md. Read before naming things or writing copy; add a row when you coin a term.
 

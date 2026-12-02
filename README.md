@@ -20,7 +20,7 @@ Works on macOS or Linux. Core needs bash, git, Python 3 and the `gh` CLI. Nothin
 ## How projects use it
 Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen only when that project runs `kit/tools/kit.sh update`, so a new release never disturbs a project by surprise.
 
-- **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>`. Adds `kit/` (core only), plus `AGENTS.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json`, `.gemini/settings.json` where missing. `--ops` also adds `kit/ops/` (QA dashboard). iOS app: `--ios` also adds `kit/ios/` and `kit/ops/`, the `templates/ios/` files and an iOS section in AGENTS.md.
+- **Start a repo:** `git clone` dev-kit, `git checkout vX.Y.Z`, `./install.sh <repo>`. Adds `kit/` (core only), plus `AGENTS.md`, `kit.env`, `docs/` skeleton, `.gitignore`, `.claude/settings.json`, `.gemini/settings.json` where missing. `--ops` also adds `kit/ops/` (QA dashboard). iOS app: `--ios` also adds `kit/ios/` and `kit/ops/`, the `templates/ios/` files (including `kit.ios.env`, the iOS settings) and an iOS section in AGENTS.md.
 - **Agent rules, one copy:** the rules live in `AGENTS.md`, which Antigravity, Codex, Cursor and most agents read. `CLAUDE.md` is a symlink to it (Claude Code), and `.gemini/settings.json` sets `context.fileName` to `AGENTS.md` (Gemini CLI). No `GEMINI.md`: Antigravity loads it on top of AGENTS.md, so a copy or link would load the rules twice. `kit/tools/agent_rules.sh` sets this up (moves an existing CLAUDE.md to AGENTS.md); `--check` is part of `check.sh`. Edit AGENTS.md only.
 - **Upgrade:** in the project, `kit/tools/kit.sh status` then `kit/tools/kit.sh update [tag]`. Refuses when kit/ has unsent local edits. Keeps `kit/ios/` and `kit/ops/` only where they already exist (`kit/ops/` is also added for kits from before v1.1.0); `--no-ops` leaves it out.
 - **Contribute:** fix in the project's kit/, then `kit/tools/kit.sh contribute <branch>` pushes a dev-kit branch based on the pinned tag. Open a PR here; after merge, tag a release.
@@ -65,9 +65,9 @@ One machine shared by parallel sessions and CI. Lanes and the runner push guard 
 | `kit/ios/xcodebuild.sh`, `simctl.sh` | lane-guarded wrappers |
 | `kit/ios/ship.sh` | build, install, open on the iPhone |
 | `kit/ios/mac_pass.sh`, `mac_pass_check.sh`, `swift_gate.sh` | Mac pass git note + `run-swift-checks` label gate |
-| `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; notes; send to beta (`--wait-for-review-slot` polls when another build is already in review; never withdraws it) |
+| `kit/ios/testflight.sh`, `asc_build_number.py`, `testflight_notes.py`, `testflight_beta.py` | upload with build number from App Store Connect; set What to Test (`--lint` reports the recommended template, no network); send to beta (`--wait-for-review-slot` polls when another build is already in review; refuses a missing What to Test; optional `KIT_WHAT_TO_TEST_LINT=1` enforces the recommended template; never withdraws a build) |
 | `kit/ios/pull_testflight_feedback.py`, `sort_feedback.py` | pull TestFlight feedback into git-ignored feedbacks/ |
-| `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), AGENTS.md iOS section, new-testers text |
+| `templates/ios/` | `LayoutDump.swift` (app side of the layout check), `layout_shots.txt`, `layout_rules.json`, `swift.yml` workflow (`swift ready` check), AGENTS.md iOS section, new-testers text, `kit.ios.env` (commented iOS settings, copied to the project root by `--ios`; read after `kit.env` when `kit/ios/` is installed) |
 
 ## Self-hosted Mac runner (optional; macOS host, private repos only)
 Off by default: CI runs on GitHub-hosted Linux. Setup, guards and the never-on-a-public-repo rule: [guide: CI](docs/guide/ci.md).
@@ -75,4 +75,4 @@ Off by default: CI runs on GitHub-hosted Linux. Setup, guards and the never-on-a
 ## Future work (contributions welcome)
 - **Linux self-hosted runner.** `setup_mac_runner.sh` is macOS only (launchd, osx-arm64 package). A Linux version would install the runner as a systemd service with the same private-repo guards. Wanted from someone who runs CI on their own Linux box: build it, test it there, open a PR.
 
-Per-repo settings: `kit.env` (tracked). Secrets: `.env.local` (or the files in `KIT_SECRET_ENV_FILES`), `CLAUDE.local.md` (git-ignored). Never commit secrets here.
+Per-repo settings: `kit.env` (tracked), plus `kit.ios.env` for the iOS add-on (read after `kit.env`, so it wins on a key in both). Secrets: `.env.local` (or the files in `KIT_SECRET_ENV_FILES`), `CLAUDE.local.md` (git-ignored). Never commit secrets here.

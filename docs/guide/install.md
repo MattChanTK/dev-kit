@@ -48,7 +48,8 @@ Don't change `kit/` for one project's needs. Project-specific tools go in the pr
 
 | File | Tracked? | Holds |
 |---|---|---|
-| `kit.env` | yes | every setting the kit reads (`KIT_*`): checks to run, QA commands, protected checkout, worktree root, required checks, lint options, iOS project names |
+| `kit.env` | yes | core settings the kit reads (`KIT_*`): checks to run, QA commands, protected checkout, worktree root, required checks, lint options |
+| `kit.ios.env` | yes | iOS add-on settings (project and scheme, Swift gate, Mac pass hooks, layout check, What to Test lint). `install.sh --ios` copies it from `templates/ios/kit.ios.env` if missing. Read after `kit.env`, only when `kit/ios/` is installed |
 | `.env.local` | no (git-ignored) | secrets and keys (list more env files, e.g. `.env`, in `KIT_SECRET_ENV_FILES`) |
 | `CLAUDE.local.md` | no (git-ignored) | private machine facts (device, team, bundle IDs) |
 
@@ -56,7 +57,9 @@ Don't change `kit/` for one project's needs. Project-specific tools go in the pr
 
 `kit/tools/scrub_report.py` removes keys, tokens, emails and device IDs from logs before you share them.
 
-Starting values with comments: `templates/core/kit.env.example`.
+Starting values with comments: `templates/core/kit.env.example` (core) and `templates/ios/kit.ios.env` (iOS add-on).
+
+Load order for the kit's tools: `kit.env`, then `kit.<addon>.env` for each installed add-on (`kit/<addon>/` exists; only `ios` so far), then `.env.local`. Values already in the process environment win for Python tools. A key set in both `kit.env` and `kit.ios.env` takes the value in `kit.ios.env`, so an uncommented line there overrides `kit.env`. An app that already has iOS keys in `kit.env` keeps working unchanged; move them when you like. `kit.sh update` never touches these files, so an app that was set up before `kit.ios.env` existed copies `templates/ios/kit.ios.env` once if it wants the commented defaults. Future add-ons follow the same name, `kit.<addon>.env`.
 
 ---
 [Guide index](README.md)
