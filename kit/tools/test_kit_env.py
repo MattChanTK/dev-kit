@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit_env  # noqa: E402
 from kit_env import load_kit_env  # noqa: E402
 
 failures, count = 0, 0
@@ -110,6 +111,15 @@ with tempfile.TemporaryDirectory() as project:
     check("lib.sh, add-on installed: key only in kit.env works", got["KIT_ONLY_BASE"], "base-only")
     check("lib.sh: .env.local still read last", got["KIT_LATE"], "local")
     check("lib.sh, KIT_NO_ENV skips both", sourced({"KIT_NO_ENV": "1"})["KIT_ONLY_IOS"], "unset")
+
+def lib_sh_addons():
+    import re
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib.sh")).read()
+    match = re.search(r"for addon in ([^;]+);", text)
+    return tuple(match.group(1).split()) if match else ()
+
+
+check("kit_env.ADDONS matches lib.sh loop", kit_env.ADDONS, lib_sh_addons())
 
 print("FAIL %d of %d kit_env checks" % (failures, count) if failures else "PASS %d kit_env checks" % count)
 sys.exit(1 if failures else 0)

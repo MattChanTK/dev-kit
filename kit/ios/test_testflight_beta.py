@@ -100,10 +100,10 @@ test("timeout does not withdraw the other build", test_timeout_does_not_withdraw
 
 test("review request never deletes or cancels", test_review_path_is_post_only)
 
-GOOD_NOTES = "What's new in this beta\n- A change testers can try.\n\nGetting started: open the app and try it."
+GOOD_NOTES = "What's new in this beta\n- A change testers can try."
 
-# Generic build-8-shaped fixture (same text as kit/ios/test_testflight_notes.py). No app names.
-BUILD8_SHAPED = """What's new in this beta
+# Generic realistic fixture (same text as kit/ios/test_testflight_notes.py). No app names.
+REALISTIC_NOTES = """What's new in this beta
 - A short "How it works" tour shows the first time you open the camera after sign-in. If you already have the app, you'll see it once after this update.
 - You can replay tours from the menu under Help: How it works, Food photo tips, and Experimental features.
 - Experimental features have clearer names: All photos at once, Keep the whole plate, and Fix photos that look off.
@@ -155,7 +155,7 @@ def require_dirty_when_enabled():
 test("default: empty What to Test refuses submit and does not withdraw", require_missing)
 test("default: non-template What to Test allows submit", lambda: require_ok(FREEFORM, False))
 test("lint on: recommended-template text allows submit", lambda: require_ok(GOOD_NOTES, True))
-test("lint on: build-8-shaped What to Test allows submit", lambda: require_ok(BUILD8_SHAPED, True))
+test("lint on: realistic What to Test allows submit", lambda: require_ok(REALISTIC_NOTES, True))
 test("lint on: a template violation refuses submit and does not withdraw", require_dirty_when_enabled)
 
 

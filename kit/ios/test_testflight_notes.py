@@ -24,9 +24,8 @@ def test(name, check):
         print(f"FAIL {name}: {error!r}")
 
 
-# Same shape as the approved What to Test style: heading, user-visible bullets, Getting started.
-# Generic wording, no product names.
-BUILD8_SHAPED = """What's new in this beta
+# Same shape as the recommended What to Test style: heading and user-visible bullets. Generic wording, no product names.
+REALISTIC_NOTES = """What's new in this beta
 - A short "How it works" tour shows the first time you open the camera after sign-in. If you already have the app, you'll see it once after this update.
 - You can replay tours from the menu under Help: How it works, Food photo tips, and Experimental features.
 - Experimental features have clearer names: All photos at once, Keep the whole plate, and Fix photos that look off.
@@ -34,22 +33,25 @@ BUILD8_SHAPED = """What's new in this beta
 
 Getting started: open the app, tap the shutter and move the phone slowly around your dish for a few seconds. Pick a photo, adjust it if you like, and save."""
 
-MINIMAL = "What's new in this beta\n- A change testers can try.\n\nGetting started: open the app and try it."
+MINIMAL = "What's new in this beta\n- A change testers can try."
 
 
-test("build-8-shaped What to Test passes lint", lambda: notes.lint_what_to_test(BUILD8_SHAPED) == [])
+test("realistic What to Test passes lint", lambda: notes.lint_what_to_test(REALISTIC_NOTES) == [])
 test("a missing feedback line still passes", lambda: notes.lint_what_to_test(MINIMAL) == [])
 
 
-def has_problem(text, needle, forbid=None):
-    problems = notes.lint_what_to_test(text, forbid)
+def has_problem(text, needle, forbid=None, app_notes=None):
+    problems = notes.lint_what_to_test(text, forbid, notes=app_notes)
     return any(needle in p for p in problems) and problems != []
 
 
-test("missing heading fails", lambda: has_problem("- A change.\n\nGetting started: try it.", "heading"))
-test("missing bullet fails", lambda: has_problem("What's new in this beta\nA change.\n\nGetting started: try it.", "bullet"))
-test("missing Getting started fails", lambda: has_problem("What's new in this beta\n- A change.", "Getting started"))
-test("#<number> fails", lambda: has_problem(MINIMAL + " See #12.", "#<number>"))
+test("missing heading fails", lambda: has_problem("- A change.", "heading"))
+test("missing bullet fails", lambda: has_problem("What's new in this beta\nA change.", "bullet"))
+test("a footer that has the heading and bullets does not satisfy the app-notes check",
+     lambda: has_problem("just a changelog\nWhat's new in this beta\n- A change.", "heading",
+                         app_notes="just a changelog"))
+test("#12 fails", lambda: has_problem(MINIMAL + " See #12.", "#<number>"))
+test("#1 is allowed", lambda: notes.lint_what_to_test(MINIMAL + " Our #1 pick.") == [])
 test("PR <number> fails", lambda: has_problem(MINIMAL + " See PR 12.", "PR <number>"))
 test("ticket id ABC-123 fails", lambda: has_problem(MINIMAL + " See REL-15.", "ticket"))
 test("SHA-like hex token fails", lambda: has_problem(MINIMAL + " d18f988 landed.", "SHA-like"))

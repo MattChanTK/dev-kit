@@ -9,11 +9,12 @@ The text file says what's new in this build; the getting-started text for new te
 is added after it every time. Each app writes its own notes. A recommended heading-plus-bullets template is in
 templates/ios/AGENTS.ios.md. Apple's 4000-character limit always applies.
 
-By default there are no format rules. Set KIT_WHAT_TO_TEST_LINT=1 in kit.env to enforce the recommended template:
-a "What's new in this beta" heading, at least one "- " or "• " bullet, and a "Getting started" line; no "#12",
-"PR 12", ticket ids like ABC-123, or SHA-like hex tokens. Optional KIT_WHAT_TO_TEST_FORBID is a comma-separated
-list of extra forbidden words (only when the lint is on). --lint always prints the character count and the
-recommended-template result; it exits nonzero only when the lint is enabled. It does not talk to App Store Connect.
+By default there are no format rules. Set KIT_WHAT_TO_TEST_LINT=1 in kit.ios.env to enforce the recommended
+template: a "What's new in this beta" heading and at least one "- " or "• " bullet in the app's own notes (before
+the footer); no "#12", "PR 12", ticket ids like ABC-123, or SHA-like hex tokens. Optional KIT_WHAT_TO_TEST_FORBID
+is a comma-separated list of extra forbidden words (only when the lint is on). The lint can false-positive on
+words like COVID-19, ISO-8601, or cafe123. --lint always prints the character count and the recommended-template
+result; it exits nonzero only when the lint is enabled. It does not talk to App Store Connect.
 Finds the build (waits up to 10 minutes for Apple to list it), then adds or replaces its en-US text. Uses the same
 key as kit/ios/pull_testflight_feedback.py. It's what testers see: ask the user first.
 """
@@ -40,7 +41,7 @@ NEW_TESTERS_FILE = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "
 HEADING = "What's new in this beta"
 TICKET_RE = re.compile(r"\b[A-Z]{2,5}-\d+\b")
 PR_RE = re.compile(r"\bPR\s+\d+\b", re.I)
-HASH_NUM_RE = re.compile(r"#\d+")
+HASH_NUM_RE = re.compile(r"#\d{2,}")
 # SHA-like: 7-40 hex characters, at least one digit, at least one letter (so "defaced" and "1234567" pass).
 SHA_RE = re.compile(r"\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b", re.I)
 BULLET_RE = re.compile(r"(?m)^[-•] ")
@@ -54,22 +55,26 @@ def forbid_words(raw=None):
 
 
 def lint_enabled(raw=None):
-    """True when kit.env sets KIT_WHAT_TO_TEST_LINT to 1, true, or yes."""
+    """True when kit.ios.env (or kit.env) sets KIT_WHAT_TO_TEST_LINT to 1, true, or yes."""
     if raw is None:
         raw = os.environ.get("KIT_WHAT_TO_TEST_LINT", "")
     return raw.strip().lower() in ("1", "true", "yes")
 
 
-def lint_what_to_test(text, forbid=None):
-    """Problems in composed What to Test text. An empty list means it passes. No I/O."""
+def lint_what_to_test(text, forbid=None, notes=None):
+    """Problems in What to Test text. An empty list means it passes. No I/O.
+
+    Heading and bullets are checked on notes (the app's own file, before the footer is added)
+    when notes is given, otherwise on text. Forbid rules run on text (the composed notes+footer
+    when that is what was passed).
+    """
     text = text or ""
+    structure = notes if notes is not None else text
     problems = []
-    if HEADING not in text:
+    if HEADING not in structure:
         problems.append('needs a "What\'s new in this beta" heading')
-    if not BULLET_RE.search(text):
+    if not BULLET_RE.search(structure):
         problems.append("needs at least one bullet starting with '- ' or '• '")
-    if "Getting started" not in text:
-        problems.append("needs a 'Getting started' line")
     if HASH_NUM_RE.search(text):
         problems.append("forbids '#<number>'")
     if PR_RE.search(text):
@@ -142,8 +147,9 @@ def lint_cli(path, forbid=None, require=False):
     Always prints the character count and PASS or FAIL. Exits 1 only when require
     is true (KIT_WHAT_TO_TEST_LINT is on) and the text fails the recommended rules.
     """
-    text = full_text(open(path).read(), open(NEW_TESTERS_FILE).read())
-    problems = lint_what_to_test(text, forbid)
+    whats = open(path).read()
+    text = full_text(whats, open(NEW_TESTERS_FILE).read())
+    problems = lint_what_to_test(text, forbid, notes=whats)
     print(f"What to Test: {len(text)} characters")
     if problems:
         for problem in problems:
@@ -164,9 +170,10 @@ def main(argv):
         return
     if number is None:
         number = str(asc_build_number.latest_uploaded())
-    text = full_text(open(path).read(), open(NEW_TESTERS_FILE).read())
+    whats = open(path).read()
+    text = full_text(whats, open(NEW_TESTERS_FILE).read())
     if require:
-        problems = lint_what_to_test(text, forbid)
+        problems = lint_what_to_test(text, forbid, notes=whats)
         if problems:
             sys.exit("What to Test failed lint: " + "; ".join(problems))
     env = {**asc.load_env(), **{k: v for k, v in os.environ.items() if k.isupper()}}

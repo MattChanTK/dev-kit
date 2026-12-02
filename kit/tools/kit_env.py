@@ -1,6 +1,8 @@
-"""Load the project's kit.env, and kit.<addon>.env for each installed add-on, into os.environ when a kit Python tool
-runs directly (python3 kit/tools/x.py), as lib.sh does for the bash tools. Values already in the environment win.
-kit.<addon>.env is read after kit.env (so it wins over it) and only when kit/<addon>/ exists. KIT_NO_ENV=1 turns it off."""
+"""Load the project's kit.env, and kit.<addon>.env for each add-on with a settings file, into os.environ when a kit
+Python tool runs directly (python3 kit/tools/x.py), as lib.sh does for the bash tools. Values already in the
+environment win. kit.<addon>.env is read after kit.env (so it wins over it) and only when kit/<addon>/ exists.
+ADDONS lists add-ons with a settings file (same names as the loop in lib.sh); kit/ops/ has no kit.ops.env yet.
+KIT_NO_ENV=1 turns it off."""
 import os
 import subprocess
 
