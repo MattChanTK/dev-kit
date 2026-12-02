@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.1 (2026-12-01)
+- `kit/ios/check_layouts.sh` makes `build/` before the simulator build: on a fresh clone the build log redirect failed and the run stopped with `LAYOUT BUILD FAILED` in 3 s.
+- `kit/ios/check_layouts.sh` exit status: each phone writes its status to `build/layout-logs/<phone>.log.status`; the run fails when one is missing or non-zero. Before, it used `wait`, which on macOS bash 3.2 lost a long-finished phone's status and exited 1 with `LAYOUT 220 passed, 0 failed`. Old phone logs are cleared first, so the counts are this run's.
+- Upgrade: `kit/tools/kit.sh update v1.2.1`.
+
 ## v1.2.0 (2026-12-01)
 - `kit/ios/check_layouts.sh` session mode (`KIT_LAYOUT_SESSION=1`): one app launch per phone; the script waits for the app's ready file (`KIT_LAYOUT_READY_TIMEOUT`, 300 s; one relaunch, then `app never ready`), then sends each shot through `Documents/kit-layout-command.json` (`token`, `state`, `orientation`, `args`) and waits for the ack (`KIT_LAYOUT_STEP_TIMEOUT`, 20 s) and a settled dump (`layout_rules.py --probe`). Much faster than a launch per shot. Protocol in `templates/ios/LayoutDump.swift`'s header.
 - Shot lines take an optional 4th column, the text sizes for that line (default `KIT_LAYOUT_TEXT_SIZES`); shots are grouped by size. `KIT_LAYOUT_LAUNCH_ARGS` (every launch), `KIT_LAYOUT_GRANT` (simctl privacy grants). Screenshots retry `--display=primary` (two-screen simulators).

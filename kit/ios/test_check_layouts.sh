@@ -169,6 +169,11 @@ expect_line() { printf '%s\n' "$2" | grep -q -- "$3" && ok || fail "$1: no '$3' 
 expect_line "session: rule failure reported" "$good" "FAIL Phone A / large / portrait / sheet: s missing"
 expect_line "session: exit 1 on a failure" "$good" "rc=1"
 expect_line "session: no ack fails that shot" "$(fake_session noack 2>/dev/null)" "command not acknowledged"
+# Exit status per phone comes from a status file, not `wait` (bash 3.2 can lose it: exit 1 with 0 FAIL lines);
+# build/ exists before the build log is written (a fresh clone failed in 3 s).
+grep -q 'echo \$? > "\$log.status"' "$script" && grep -q 'cat "\$log.status"' "$script" && ! grep -q 'wait "\${pids\[\$i\]}" || st=1' "$script" \
+    && ok || fail "phone status from its status file"
+awk '/mkdir -p build/{m=NR} /layout-build.log/{if(!b)b=NR} END{exit(m && m < b ? 0 : 1)}' "$script" && ok || fail "build/ made before the build log"
 dead=$(fake_session dead 2>/dev/null)
 expect_line "session: never ready after one relaunch" "$dead" "app never ready"
 expect_line "session: relaunched once" "$dead" "relaunching once"
