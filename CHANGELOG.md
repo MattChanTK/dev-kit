@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.2 (2026-12-02)
+- `kit/ios/test_check_layouts.sh` "per-phone hard limit": checks only its own fake hung phone (`sleep 61`, by pid). Before, it counted every `sleep 61` on the machine with `pgrep`, so two kit test runs at once on the dev Mac (two PRs' CI) failed each other.
+- Upgrade: `kit/tools/kit.sh update v1.2.2`. Test-only; nothing to change.
+
 ## v1.2.1 (2026-12-01)
 - `kit/ios/check_layouts.sh` makes `build/` before the simulator build: on a fresh clone the build log redirect failed and the run stopped with `LAYOUT BUILD FAILED` in 3 s.
 - `kit/ios/check_layouts.sh` exit status: each phone writes its status to `build/layout-logs/<phone>.log.status`; the run fails when one is missing or non-zero. Before, it used `wait`, which on macOS bash 3.2 lost a long-finished phone's status and exited 1 with `LAYOUT 220 passed, 0 failed`. Old phone logs are cleared first, so the counts are this run's.

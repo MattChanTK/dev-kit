@@ -74,12 +74,15 @@ hard_limit_probe() (
     phone_timeout=2
     eval "$(awk '/^(kill_tree|watch_phone)\(\)/{p=1} p{print} /^\}$/{p=0}' "$script")"
     d=$(mktemp -d); q=$(mktemp -d)
-    ( sleep 61 & wait ) & p=$!
+    # Track this run's own sleep by pid: a machine-wide pgrep also saw overlapping kit test runs.
+    ( sleep 61 & echo $! > "$d/sleep.pid"; wait ) & p=$!
     log=$d/log
     : > "$log"
     watch_phone "$p" "$log" hung
     sleep 0.3
-    alive=$(pgrep -f "^sleep 61$" | wc -l | tr -d " ")
+    alive=0
+    sp=$(cat "$d/sleep.pid" 2>/dev/null)
+    [ -n "$sp" ] && ps -o stat= -p "$sp" 2>/dev/null | grep -qv Z && alive=1
     kill_tree "$p"; wait "$p" 2>/dev/null || true
     ( sleep 0.2 ) & p=$!
     watch_phone "$p" "$q/log" quick
