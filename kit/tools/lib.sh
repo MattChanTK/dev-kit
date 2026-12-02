@@ -32,26 +32,8 @@ load_local() {
     done
 }
 
-# Commit trailer (a Co-authored-by line). Empty unless KIT_ATTRIBUTION is set in the environment or kit.env.
-# commit.sh --co-author sets it for one commit. No default trailer.
+# Commit trailer. Empty unless KIT_ATTRIBUTION is set (environment or kit.env).
 ATTRIBUTION="${KIT_ATTRIBUTION-}"
-
-# git_commit [git args] -- "message"
-# git commit -q -m message. A second -m carries ATTRIBUTION only when that is non-empty.
-git_commit() {
-    local pre=()
-    while [ $# -gt 0 ]; do
-        if [ "$1" = "--" ]; then shift; break; fi
-        pre+=("$1")
-        shift
-    done
-    local message=${1:?git_commit needs a message}
-    if [ -n "${ATTRIBUTION-}" ]; then
-        git "${pre[@]+"${pre[@]}"}" commit -q -m "$message" -m "$ATTRIBUTION"
-    else
-        git "${pre[@]+"${pre[@]}"}" commit -q -m "$message"
-    fi
-}
 
 # need_lane heavy|light <self> [args…]
 # Re-exec <self> under tools/lane.sh unless this process already holds a

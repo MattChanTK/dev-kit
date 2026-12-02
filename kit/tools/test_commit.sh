@@ -1,5 +1,5 @@
 #!/bin/bash
-# commit.sh: no Co-authored-by trailer unless KIT_ATTRIBUTION (env or kit.env) or --co-author is set.
+# commit.sh: no Co-authored-by trailer unless KIT_ATTRIBUTION is set (environment or kit.env).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 fails=0
@@ -40,17 +40,6 @@ run env KIT_ATTRIBUTION="Co-authored-by: Env Person <env@example.com>" \
     "$repo/kit/tools/commit.sh" "env opt-in" env.txt >/dev/null
 b=$(body)
 check "KIT_ATTRIBUTION adds the co-author trailer" 'grep -qx "Co-authored-by: Env Person <env@example.com>" <<< "$b"'
-
-echo flag > "$repo/flag.txt"
-run "$repo/kit/tools/commit.sh" --co-author "Flag Person <flag@example.com>" "flag opt-in" flag.txt >/dev/null
-b=$(body)
-check "--co-author adds the co-author trailer" 'grep -qx "Co-authored-by: Flag Person <flag@example.com>" <<< "$b"'
-
-echo both > "$repo/both.txt"
-run env KIT_ATTRIBUTION="Co-authored-by: Env Person <env@example.com>" \
-    "$repo/kit/tools/commit.sh" --co-author "Flag Person <flag@example.com>" "flag wins" both.txt >/dev/null
-b=$(body)
-check "--co-author overrides KIT_ATTRIBUTION" 'grep -qx "Co-authored-by: Flag Person <flag@example.com>" <<< "$b" && ! grep -q "Env Person" <<< "$b"'
 
 printf '%s\n' 'KIT_ATTRIBUTION="Co-authored-by: Kit Env <kit@example.com>"' > "$repo/kit.env"
 echo kitenv > "$repo/kitenv.txt"

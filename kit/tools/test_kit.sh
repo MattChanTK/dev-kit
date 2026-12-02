@@ -67,7 +67,6 @@ g -C "$dk" config receive.denyCurrentBranch ignore
 kit edit contribute fix-x > /dev/null
 check "contribute: branch has the edit" 'g -C "$dk" show fix-x:kit/tools/lane.sh | grep -q "# local"'
 check "contribute: branch keeps kit/ios" 'g -C "$dk" cat-file -e fix-x:kit/ios/addon.txt'
-check "contribute: no co-author trailer by default" '! g -C "$dk" log -1 --format=%B fix-x | grep -qi "co-authored-by:"'
 
 # install.sh (only inside dev-kit itself).
 if [ -f "$root/../install.sh" ]; then

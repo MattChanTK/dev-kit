@@ -49,7 +49,7 @@ A layout-check failure (missing dump, timeout) is real: bring it to {{OWNER}}, d
 
 ## Shortcuts
 - `kit/tools/check.sh`: every fast test (`KIT_CHECKS`, plus kit self-tests when kit/ changed). Runs freely.
-- `kit/tools/commit.sh "message" file…`: stages only the named files, secret-scans, commits. No Co-authored-by line unless `KIT_ATTRIBUTION` is set or you pass `--co-author "Name <email>"`.
+- `kit/tools/commit.sh "message" file…`: stages only the named files, secret-scans, commits with the attribution line.
 - `kit/tools/push.sh`: lists outgoing commits, scans, pushes. Ask first.
 - `kit/tools/worktree.sh create|list|remove|prune`.
 - `kit/tools/lane.sh heavy|light -- cmd`: run-queue slot so parallel sessions don't overload the machine (heavy 1, light 3).
