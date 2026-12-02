@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.1 (2026-12-02)
+- `templates/core/AGENTS.md` (the rules file; `CLAUDE.md` is a symlink to it): feature and fix PRs add a test that fails if the change breaks. Strongly recommended, not a gate. Skip when overkill (tiny, docs, tooling, hard-to-test UI) and say why in the PR. `templates/core/docs/TESTING.md` points at that rule.
+- No Co-authored-by trailer unless `KIT_ATTRIBUTION` is set (`kit/tools/test_commit.sh`).
+- Upgrade: `kit/tools/kit.sh update v1.3.1`. Optional: copy the new line into your AGENTS.md. `kit.sh update` does not overwrite an existing one.
+
 ## v1.3.0 (2026-12-01)
 - **Add-on settings files.** Core still reads `kit.env`. When an add-on is installed (`kit/ios/` exists), the tools also read its own optional `kit.ios.env` right after `kit.env` and before `.env.local`: `lib.sh` for the bash tools, `kit_env.py` for Python (one bash read of both files, then the process environment still wins). A key set in both files takes the `kit.ios.env` value, so an uncommented line there overrides `kit.env`. Nothing is read without the add-on. Same name for future add-ons: `kit.<addon>.env`.
 - `install.sh --ios` copies `templates/ios/kit.ios.env` (commented iOS defaults) to the project root; it never overwrites an existing one. The iOS block moved out of `templates/core/kit.env.example`. `kit.sh update` does not touch project env files.

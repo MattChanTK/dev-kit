@@ -32,6 +32,7 @@ No merge to main, no deploy, no release upload, without {{OWNER}}'s yes. Docs-on
 When {{OWNER}} says "merge" on a PR, that is the yes: wait for the required checks to go green, then merge without asking again. If a check fails, fix it or report it; don't merge red.
 Never merge with required checks red or missing. {{List required checks, e.g. `tests`.}}
 Ask first: push, deploy, anything that calls a paid API, anything that changes live data.
+Feature and fix PRs: add a test that fails if the change breaks. Strongly recommended, not a gate. Skip when overkill (tiny, docs, tooling, hard-to-test UI) and say why in the PR.
 
 ## QA
 `kit/tools/qa.sh` is the single QA entry point: `smoke` (dev, dirty OK), `pr N` (one PR in a temp worktree), `batch N…` (stack PRs, layout check if UI changed), `release NAME` (GO or NO-GO). Commands come from kit.env (KIT_QA_*). `--print-plan` shows the steps. It never merges, pushes to main, uploads or calls paid APIs.
