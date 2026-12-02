@@ -74,12 +74,15 @@ hard_limit_probe() (
     phone_timeout=2
     eval "$(awk '/^(kill_tree|watch_phone)\(\)/{p=1} p{print} /^\}$/{p=0}' "$script")"
     d=$(mktemp -d); q=$(mktemp -d)
-    ( sleep 61 & wait ) & p=$!
+    # Track this run's own sleep by pid: a machine-wide pgrep also saw overlapping kit test runs.
+    ( sleep 61 & echo $! > "$d/sleep.pid"; wait ) & p=$!
     log=$d/log
     : > "$log"
     watch_phone "$p" "$log" hung
     sleep 0.3
-    alive=$(pgrep -f "^sleep 61$" | wc -l | tr -d " ")
+    alive=0
+    sp=$(cat "$d/sleep.pid" 2>/dev/null)
+    [ -n "$sp" ] && ps -o stat= -p "$sp" 2>/dev/null | grep -qv Z && alive=1
     kill_tree "$p"; wait "$p" 2>/dev/null || true
     ( sleep 0.2 ) & p=$!
     watch_phone "$p" "$q/log" quick
@@ -169,6 +172,11 @@ expect_line() { printf '%s\n' "$2" | grep -q -- "$3" && ok || fail "$1: no '$3' 
 expect_line "session: rule failure reported" "$good" "FAIL Phone A / large / portrait / sheet: s missing"
 expect_line "session: exit 1 on a failure" "$good" "rc=1"
 expect_line "session: no ack fails that shot" "$(fake_session noack 2>/dev/null)" "command not acknowledged"
+# Exit status per phone comes from a status file, not `wait` (bash 3.2 can lose it: exit 1 with 0 FAIL lines);
+# build/ exists before the build log is written (a fresh clone failed in 3 s).
+grep -q 'echo \$? > "\$log.status"' "$script" && grep -q 'cat "\$log.status"' "$script" && ! grep -q 'wait "\${pids\[\$i\]}" || st=1' "$script" \
+    && ok || fail "phone status from its status file"
+awk '/mkdir -p build/{m=NR} /layout-build.log/{if(!b)b=NR} END{exit(m && m < b ? 0 : 1)}' "$script" && ok || fail "build/ made before the build log"
 dead=$(fake_session dead 2>/dev/null)
 expect_line "session: never ready after one relaunch" "$dead" "app never ready"
 expect_line "session: relaunched once" "$dead" "relaunching once"

@@ -1,10 +1,22 @@
 # Changelog
 
 ## v1.3.0 (2026-12-01)
-- TestFlight What to Test is each app's own text. `kit/ios/testflight_beta.py` refuses an external submit only when the build's en-US What to Test is missing or blank. Apple's 4000-character cap is unchanged. The getting-started footer still appends as before.
-- A recommended heading-plus-bullets template is in `templates/ios/AGENTS.ios.md`. Set `KIT_WHAT_TO_TEST_LINT=1` in kit.env to enforce it (heading, bullets, Getting started line; no PR numbers, ticket ids, or SHA-like tokens). Optional `KIT_WHAT_TO_TEST_FORBID` is a comma list of extra forbidden words, used only when that lint is on. Example lines: `templates/ios/kit.env.ios.example`. A project has one `kit.env`; append those lines to opt in. A new `--ios` install copies the example next to `kit.env`.
+- **Add-on settings files.** Core still reads `kit.env`. When an add-on is installed (`kit/ios/` exists), the tools also read its own optional `kit.ios.env` right after `kit.env` and before `.env.local`: `lib.sh` for the bash tools, `kit_env.py` for Python (one bash read of both files, then the process environment still wins). A key set in both files takes the `kit.ios.env` value, so an uncommented line there overrides `kit.env`. Nothing is read without the add-on. Same name for future add-ons: `kit.<addon>.env`.
+- `install.sh --ios` copies `templates/ios/kit.ios.env` (commented iOS defaults) to the project root; it never overwrites an existing one. The iOS block moved out of `templates/core/kit.env.example`. `kit.sh update` does not touch project env files.
+- Existing apps keep working: iOS keys already in `kit.env` (`KIT_XCODE_PROJECT`, `KIT_SCHEME`, `KIT_LAYOUT_*`, `KIT_MAC_PASS_*`, ...) are read as before. Move them to `kit.ios.env` when you like.
+- TestFlight What to Test is each app's own text. `kit/ios/testflight_beta.py` refuses an external submit only when the build's en-US What to Test is missing or blank. Apple's 4000-character cap is unchanged. The getting-started footer still appends as before. `testflight_notes.py` and `testflight_beta.py` now load the project's settings files themselves.
+- A recommended heading-plus-bullets template is in `templates/ios/AGENTS.ios.md`. Set `KIT_WHAT_TO_TEST_LINT=1` in `kit.ios.env` to enforce it (heading, bullets, Getting started line; no PR numbers, ticket ids, or SHA-like tokens). Optional `KIT_WHAT_TO_TEST_FORBID` is a comma list of extra forbidden words, used only when that lint is on.
 - `python3 kit/ios/testflight_notes.py --lint <file>` prints the character count and the recommended-template result, with no network. It exits nonzero only when the lint is enabled.
-- Upgrade: `kit/tools/kit.sh update v1.3.0`. Nothing required. To enforce the recommended rules, append the lines from `templates/ios/kit.env.ios.example` to kit.env and set `KIT_WHAT_TO_TEST_LINT=1`.
+- Upgrade: `kit/tools/kit.sh update v1.3.0`. Nothing required. For the commented iOS defaults in an existing app, copy `templates/ios/kit.ios.env` from dev-kit to the project root once (never overwritten by the kit). Check that no uncommented line in a new `kit.ios.env` unintentionally overrides a `kit.env` value.
+
+## v1.2.2 (2026-12-02)
+- `kit/ios/test_check_layouts.sh` "per-phone hard limit": checks only its own fake hung phone (`sleep 61`, by pid). Before, it counted every `sleep 61` on the machine with `pgrep`, so two kit test runs at once on the dev Mac (two PRs' CI) failed each other.
+- Upgrade: `kit/tools/kit.sh update v1.2.2`. Test-only; nothing to change.
+
+## v1.2.1 (2026-12-01)
+- `kit/ios/check_layouts.sh` makes `build/` before the simulator build: on a fresh clone the build log redirect failed and the run stopped with `LAYOUT BUILD FAILED` in 3 s.
+- `kit/ios/check_layouts.sh` exit status: each phone writes its status to `build/layout-logs/<phone>.log.status`; the run fails when one is missing or non-zero. Before, it used `wait`, which on macOS bash 3.2 lost a long-finished phone's status and exited 1 with `LAYOUT 220 passed, 0 failed`. Old phone logs are cleared first, so the counts are this run's.
+- Upgrade: `kit/tools/kit.sh update v1.2.1`.
 
 ## v1.2.0 (2026-12-01)
 - `kit/ios/check_layouts.sh` session mode (`KIT_LAYOUT_SESSION=1`): one app launch per phone; the script waits for the app's ready file (`KIT_LAYOUT_READY_TIMEOUT`, 300 s; one relaunch, then `app never ready`), then sends each shot through `Documents/kit-layout-command.json` (`token`, `state`, `orientation`, `args`) and waits for the ack (`KIT_LAYOUT_STEP_TIMEOUT`, 20 s) and a settled dump (`layout_rules.py --probe`). Much faster than a launch per shot. Protocol in `templates/ios/LayoutDump.swift`'s header.

@@ -27,6 +27,9 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+from kit_env import load_kit_env  # noqa: E402
+load_kit_env()   # KIT_WHAT_TO_TEST_* from kit.env / kit.ios.env
 import asc_build_number  # noqa: E402
 import pull_testflight_feedback as asc  # noqa: E402
 

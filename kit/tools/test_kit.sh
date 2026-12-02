@@ -72,7 +72,7 @@ check "contribute: branch keeps kit/ios" 'g -C "$dk" cat-file -e fix-x:kit/ios/a
 if [ -f "$root/../install.sh" ]; then
     src=$tmp/src; g clone -q "$dk" "$src"; g -C "$src" checkout -q v9.0.0
     cp "$root/../install.sh" "$src/"; mkdir -p "$src/templates/core" "$src/templates/ios"
-    echo 'KIT_PROJECT="myproject"' > "$src/templates/core/kit.env.example"; echo '## iOS (kit/ios/)' > "$src/templates/ios/AGENTS.ios.md"
+    echo 'KIT_PROJECT="myproject"' > "$src/templates/core/kit.env.example"; echo '## iOS (kit/ios/)' > "$src/templates/ios/AGENTS.ios.md"; echo '# KIT_STUB=1' > "$src/templates/ios/kit.ios.env"
     echo '# template rules' > "$src/templates/core/AGENTS.md"
     mkdir -p "$tmp/i1" "$tmp/i2" "$tmp/i3"; g -C "$tmp/i1" init -q; g -C "$tmp/i2" init -q; g -C "$tmp/i3" init -q
     "$src/install.sh" "$tmp/i1" > /dev/null
@@ -83,6 +83,11 @@ if [ -f "$root/../install.sh" ]; then
     "$src/install.sh" "$tmp/i2" --ios > /dev/null
     check "install --ios: has kit/ios" '[ -f "$tmp/i2/kit/ios/addon.txt" ]'
     check "install --ios: iOS section in AGENTS.md, seen through CLAUDE.md" 'grep -q "^## iOS (kit/ios/)" "$tmp/i2/CLAUDE.md"'
+    check "install --ios: kit.ios.env scaffolded" 'grep -q KIT_STUB "$tmp/i2/kit.ios.env"'
+    check "install: no kit.ios.env without --ios" '[ ! -e "$tmp/i1/kit.ios.env" ]'
+    mkdir -p "$tmp/i5"; g -C "$tmp/i5" init -q; echo 'KIT_MINE=1' > "$tmp/i5/kit.ios.env"
+    "$src/install.sh" "$tmp/i5" --ios > /dev/null
+    check "install --ios: existing kit.ios.env is kept" 'grep -q KIT_MINE "$tmp/i5/kit.ios.env" && ! grep -q KIT_STUB "$tmp/i5/kit.ios.env"'
     echo '# my rules' > "$tmp/i3/CLAUDE.md"; g -C "$tmp/i3" add CLAUDE.md; g -C "$tmp/i3" commit -qm rules
     "$src/install.sh" "$tmp/i3" > /dev/null
     check "install: existing CLAUDE.md moved to AGENTS.md, template not copied" 'grep -q "my rules" "$tmp/i3/AGENTS.md" && ! grep -q "template rules" "$tmp/i3/AGENTS.md"'
