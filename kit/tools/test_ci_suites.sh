@@ -43,12 +43,16 @@ path docs/* ignore
 EOF
 
 plan_files() {
+    local st
     env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
         CI_SUITES_CONFIG="${use_conf:-$conf}" \
         CI_SUITES_FILES="$1" \
         CI_SUITES_EVENT="${2:-}" \
         CI_SUITES_REF="${3:-}" \
-        bash "$tool" plan 2>/dev/null
+        bash "$tool" plan 2>"$tmp/plan.err" && st=0 || st=$?
+    # Hide only the old-form warning; any other stderr is a real error and shows.
+    grep -v 'path lines are the old form' "$tmp/plan.err" >&2 || true
+    return "$st"
 }
 
 for use_conf in "$conf" "$globconf"; do
