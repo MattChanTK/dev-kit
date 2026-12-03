@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.5.0 (2026-12-03)
+- Path lanes are now **suites**, so "lane" means only the `lane.sh` run queue. `lanes.conf` → `suites.conf`, `ci_lanes.sh` → `ci_suites.sh`, `lane <name> <cmd>` → `suite <name> <cmd>`, `CI_LANES_*` → `CI_SUITES_*`, `KIT_LANES_FILE` → `KIT_SUITES_FILE`. `kit/tools/lane.sh` is unchanged.
+- The v1.4.0 names still work until v1.6.0: `lanes.conf` is read (with a warning) when there is no `suites.conf`, `lane` lines parse, `CI_LANES_*` and `KIT_LANES_FILE` apply when the new name is unset, and `ci_lanes.sh` is a shim.
+- Upgrade: `kit/tools/kit.sh update v1.5.0`. Then rename `lanes.conf` to `suites.conf` and its `lane` lines to `suite`, and `CI_LANES_*` to `CI_SUITES_*` (and `ci_lanes.sh` to `ci_suites.sh`) in your workflows.
+
 ## v1.4.0 (2026-12-03)
 - Optional repo-root `lanes.conf`: path globs pick which commands `check.sh` runs. No file: every `KIT_CHECKS` line, as before. `smoke` always runs. An unmatched path runs every lane. A push to main, a `v*` tag, or `workflow_dispatch` runs every lane. Local `check.sh` diffs against `origin/main` (the whole branch, plus uncommitted files); no origin ref runs every lane. A rename counts both paths. `qa.sh batch` and `qa.sh release` run every lane.
 - Upgrade: `kit/tools/kit.sh update v1.4.0`. To opt in, add `lanes.conf` (see `templates/core/lanes.conf.example`) and copy the `CI_LANES_*` env from `templates/core/.github/workflows/tests.yml`.
