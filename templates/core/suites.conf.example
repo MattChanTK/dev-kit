@@ -1,20 +1,25 @@
 # Optional. Copy to suites.conf at the repo root (next to kit.env, not inside kit/).
 # No suites.conf: kit/tools/check.sh runs every KIT_CHECKS line, as before.
 #
-#   suite <name> <command>     command runs from the repo root, via bash -c
-#   path <glob> <suite>        first match wins. Bash patterns: * matches across /, including deeper files.
-#   path <glob> ignore         this file is matched and adds no suite (docs).
+#   suite <name> <command>   command runs from the repo root, via bash -c
+#   always <suite>           runs on every plan
+#   owns <suite> <path>      the suite owns a folder or file (and everything under it)
+#   uses <suite> <path>      the suite also runs when this path changes (shared fixtures); does not own it
+#   ignore <path>            changes here add no suite (docs)
 #
-# smoke always runs, when that suite exists.
-# A changed file that matches no path runs every suite.
+# A path is a folder or a file from the repo root. No patterns.
+# Each changed file goes to the most specific owns/ignore path that covers it.
+# A changed file nothing owns or ignores runs every suite.
 # A push to main, a v* tag, or a manual workflow run runs every suite.
 # A pull request diffs the PR base. Local check.sh diffs origin/main (every commit on the branch, plus uncommitted files). No origin ref: every suite.
+# Check a file: kit/tools/ci_suites.sh why <file>
 
 suite smoke echo smoke
 suite server npm test
 suite web npm --prefix web test
 
-path server/* server
-path web/* web
-path *.md ignore
-path docs/* ignore
+always smoke
+owns server server
+owns web web
+ignore docs
+ignore README.md

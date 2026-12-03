@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.0 (2026-12-03)
+- **Folder ownership for suites.** `suites.conf` now says which folders each suite owns instead of matching path patterns: `owns <suite> <path>`, `uses <suite> <path>` (shared fixture, adds without owning), `ignore <path>`, `always <suite>`. A path is a folder or file, no patterns. Each changed file goes to the most specific `owns`/`ignore` path; a file nothing covers runs every suite. No suite name is special: `smoke` runs every time only with `always smoke`.
+- `kit/tools/ci_suites.sh why <file>…` prints which suites each file adds and the line that decides it.
+- Bad paths fail closed: patterns, `..`, absolute paths, the repo root, or a path with two owners.
+- Old forms keep working until v1.7.0 (was v1.6.0), with a warning: `path <glob>` lines with smoke-by-name, and the v1.4.0 lane names. One file can't mix `path` lines with the new lines.
+- Upgrade: `kit/tools/kit.sh update v1.6.0`. Then turn each `path <dir>/* <suite>` into `owns <suite> <dir>`, `path <x> ignore` into `ignore <x>`, add `always smoke` if you had a smoke suite, and check with `kit/tools/ci_suites.sh why <file>`.
+
 ## v1.5.0 (2026-12-03)
 - Path lanes are now **suites**, so "lane" means only the `lane.sh` run queue. `lanes.conf` → `suites.conf`, `ci_lanes.sh` → `ci_suites.sh`, `lane <name> <cmd>` → `suite <name> <cmd>`, `CI_LANES_*` → `CI_SUITES_*`, `KIT_LANES_FILE` → `KIT_SUITES_FILE`. `kit/tools/lane.sh` is unchanged.
 - The v1.4.0 names still work until v1.6.0: `lanes.conf` is read (with a warning) when there is no `suites.conf`, `lane` lines parse, `CI_LANES_*` and `KIT_LANES_FILE` apply when the new name is unset, and `ci_lanes.sh` is a shim.

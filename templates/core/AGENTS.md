@@ -33,7 +33,7 @@ When {{OWNER}} says "merge" on a PR, that is the yes: wait for the required chec
 Never merge with required checks red or missing. {{List required checks, e.g. `tests`.}}
 Ask first: push, deploy, anything that calls a paid API, anything that changes live data.
 Feature and fix PRs: add a test that fails if the change breaks. Strongly recommended, not a gate. Skip when overkill (tiny, docs, tooling, hard-to-test UI) and say why in the PR.
-Optional `suites.conf` (repo root, see `suites.conf.example`): `check.sh` runs the `smoke` suite plus suites whose path globs match the diff. No file: every `KIT_CHECKS` line, as before. Push to main, a `v*` tag, or a manual run runs every suite. A changed file that matches nothing runs every suite.
+Optional `suites.conf` (repo root, see `suites.conf.example`): each suite owns folders (`owns`, `uses`, `ignore`, `always`; no patterns), and `check.sh` runs the `always` suites plus the owners of the changed files. No file: every `KIT_CHECKS` line, as before. Push to main, a `v*` tag, a manual run, or a changed file nothing owns runs every suite. `kit/tools/ci_suites.sh why <file>` explains a pick.
 
 ## QA
 `kit/tools/qa.sh` is the single QA entry point: `smoke` (dev, dirty OK), `pr N` (one PR in a temp worktree), `batch N…` (stack PRs, layout check if UI changed), `release NAME` (GO or NO-GO). Commands come from kit.env (KIT_QA_*). `--print-plan` shows the steps. It never merges, pushes to main, uploads or calls paid APIs.
