@@ -3,6 +3,7 @@
 ## v1.5.0 (2026-12-03)
 - Path lanes are now **suites**, so "lane" means only the `lane.sh` run queue. `lanes.conf` → `suites.conf`, `ci_lanes.sh` → `ci_suites.sh`, `lane <name> <cmd>` → `suite <name> <cmd>`, `CI_LANES_*` → `CI_SUITES_*`, `KIT_LANES_FILE` → `KIT_SUITES_FILE`. `kit/tools/lane.sh` is unchanged.
 - The v1.4.0 names still work until v1.6.0: `lanes.conf` is read (with a warning) when there is no `suites.conf`, `lane` lines parse, `CI_LANES_*` and `KIT_LANES_FILE` apply when the new name is unset, and `ci_lanes.sh` is a shim.
+- `commit.sh` and `kit.sh contribute` add the trailer only when `KIT_ATTRIBUTION` has text; a blank value adds none (#43). `kit.env.example` documents it as opt-in.
 - Upgrade: `kit/tools/kit.sh update v1.5.0`. Then rename `lanes.conf` to `suites.conf` and its `lane` lines to `suite`, and `CI_LANES_*` to `CI_SUITES_*` (and `ci_lanes.sh` to `ci_suites.sh`) in your workflows.
 
 ## v1.4.0 (2026-12-03)

@@ -29,7 +29,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 ## What's inside: core (every project)
 | Path | What |
 |---|---|
-| `kit/tools/commit.sh`, `push.sh` | commit only named files with secret scan + attribution; push after listing and scanning |
+| `kit/tools/commit.sh`, `push.sh` | commit only named files with secret scan; optional `KIT_ATTRIBUTION` trailer (opt-in); push after listing and scanning |
 | `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values (more env files, e.g. `.env`, via `KIT_SECRET_ENV_FILES`), git email, key shapes |
 | `kit/tools/agent_rules.sh` | one copy of the agent rules: AGENTS.md, CLAUDE.md a symlink to it; `--check` reports only |
 | `kit/tools/scrub_report.py` | scrub keys, tokens, emails, device IDs from logs |
