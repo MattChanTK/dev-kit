@@ -47,7 +47,7 @@ What it shows: lane holders and waiters (who started each: GitHub job link, agen
 - 🍎 `python3 kit/ops/qa_dashboard.py --install-launchagent` starts it at login.
 
 ## check.sh
-`kit/tools/check.sh` is the one fast-test command: every command in the project's `KIT_CHECKS` (or, when `lanes.conf` is present, the lanes from `ci_lanes.sh`), plus the kit's own self-tests (each in a clean env via `run_kit_test.sh`, so a project's `kit.env` can't break them) when `kit/` changed: a kit bump or kit edit on this branch, uncommitted kit files, or no `origin/<main>` to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS, so an unchanged kit/ skips them (one `Kit: self-tests skip …` line). `KIT_SELFTEST=1` forces them, `KIT_SELFTEST=0` skips. One line per suite, failures in full, exit 1 if any failed. It runs freely, on Linux too, and is what CI's `tests` job runs.
+`kit/tools/check.sh` is the one fast-test command: every command in the project's `KIT_CHECKS` (or, when `suites.conf` is present, the suites from `ci_suites.sh`), plus the kit's own self-tests (each in a clean env via `run_kit_test.sh`, so a project's `kit.env` can't break them) when `kit/` changed: a kit bump or kit edit on this branch, uncommitted kit files, or no `origin/<main>` to compare with. Each tag is already tested by dev-kit's CI on Linux and macOS, so an unchanged kit/ skips them (one `Kit: self-tests skip …` line). `KIT_SELFTEST=1` forces them, `KIT_SELFTEST=0` skips. One line per suite, failures in full, exit 1 if any failed. It runs freely, on Linux too, and is what CI's `tests` job runs.
 
 ---
 [Guide index](README.md)

@@ -1,6 +1,6 @@
 # Lanes: sharing one machine
 
-Parallel sessions, CI jobs on a self-hosted runner, and QA runs can all land on one machine. Without a queue, two Xcode builds and a test run at once can swap the machine to a crawl. `kit/tools/lane.sh` is that queue. Which test commands a diff runs is separate: optional `lanes.conf`, in [CI](ci.md#path-lanes-optional).
+Parallel sessions, CI jobs on a self-hosted runner, and QA runs can all land on one machine. Without a queue, two Xcode builds and a test run at once can swap the machine to a crawl. `kit/tools/lane.sh` is that queue. Which test commands a diff runs is separate: optional `suites.conf`, in [CI](ci.md#path-suites-optional).
 
 ```bash
 kit/tools/lane.sh heavy -- kit/ios/build.sh Release   # builds, simulators, layout checks
