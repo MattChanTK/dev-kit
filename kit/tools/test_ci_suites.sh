@@ -214,6 +214,8 @@ owns web web
 ignore server/README.md
 uses web server/mock_ws.js
 uses web shared
+ignore docs
+uses web docs/api.md
 EOF
 oplan() {
     env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
@@ -222,6 +224,7 @@ oplan() {
 eq "$(oplan server/api/x.js)" "api" "nested owner wins"
 eq "$(oplan server/apix.js)" "server" "prefix is a folder, not a string"
 eq "$(oplan server/README.md)" "" "ignore inside an owned folder"
+eq "$(oplan docs/api.md)" "web" "explicit uses beats ignore"
 eq "$(oplan server/mock_ws.js)" $'server\nweb' "uses adds to the owner"
 eq "$(oplan shared/util.js)" $'server\nweb\napi' "uses alone does not own: unowned runs all"
 eq "$(oplan '')" $'server\nweb\napi' "empty diff, no always: every suite"

@@ -31,7 +31,7 @@ Folder ownership, no patterns and no special names:
 - `suite <name> <command>`: the command runs from the repo root.
 - `owns <suite> <path>`: the suite owns that folder or file and everything under it. Each changed file goes to the most specific `owns` or `ignore` path that covers it, so `owns api server/api` beats `owns server server` for `server/api/x.js`. A path has one owner.
 - `uses <suite> <path>`: the suite also runs when that path changes (a shared fixture). It adds to the owner and does not own the path.
-- `ignore <path>`: changes there add no suite.
+- `ignore <path>`: changes there add no suite, except an explicit `uses` line for that file or a folder inside it (`ignore docs` plus `uses web docs/api.md` runs `web` for that file).
 - `always <suite>`: runs on every plan.
 
 A changed file that nothing owns or ignores runs every suite, so a new top-level folder is tested until someone gives it an owner. `kit/tools/ci_suites.sh why <file>…` prints which suites each file adds and the line that decides it.

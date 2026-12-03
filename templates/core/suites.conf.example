@@ -5,7 +5,7 @@
 #   always <suite>           runs on every plan
 #   owns <suite> <path>      the suite owns a folder or file (and everything under it)
 #   uses <suite> <path>      the suite also runs when this path changes (shared fixtures); does not own it
-#   ignore <path>            changes here add no suite (docs)
+#   ignore <path>            changes here add no suite (docs); an explicit uses line still adds its suite
 #
 # A path is a folder or a file from the repo root. No patterns.
 # Each changed file goes to the most specific owns/ignore path that covers it.
