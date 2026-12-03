@@ -1,6 +1,7 @@
 #!/bin/bash
 # ci_suites.sh: docs-only, one suite, several suites, an unmatched path, no config, release mode.
 # Also the git diff (whole branch vs origin/main, rename both paths, PR base) and that run executes only the picked commands.
+# Folder ownership (owns/uses/always/ignore) is the main form; the old path-glob form runs the same plan cases.
 # Old v1.4.0 names: ci_lanes.sh shim, CI_LANES_* env, "lane" lines, repo-root lanes.conf.
 # No network. Bash 3.2 and BSD tools.
 set -euo pipefail
@@ -20,7 +21,18 @@ eq() {
 conf=$tmp/suites.conf
 ran=$tmp/ran
 cat > "$conf" <<EOF
-# sample: specific paths before broad ones. * matches across /.
+suite smoke echo smoke >> "$ran"
+suite server echo server >> "$ran"
+suite web echo web >> "$ran"
+always smoke
+owns server server
+owns web web/
+ignore README.md
+ignore ./docs
+EOF
+globconf=$tmp/glob.conf
+cat > "$globconf" <<EOF
+# old form: specific paths before broad ones. * matches across /.
 suite smoke echo smoke >> "$ran"
 suite server echo server >> "$ran"
 suite web echo web >> "$ran"
@@ -31,14 +43,19 @@ path docs/* ignore
 EOF
 
 plan_files() {
+    local st
     env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
-        CI_SUITES_CONFIG="$conf" \
+        CI_SUITES_CONFIG="${use_conf:-$conf}" \
         CI_SUITES_FILES="$1" \
         CI_SUITES_EVENT="${2:-}" \
         CI_SUITES_REF="${3:-}" \
-        bash "$tool" plan
+        bash "$tool" plan 2>"$tmp/plan.err" && st=0 || st=$?
+    # Hide only the old-form warning; any other stderr is a real error and shows.
+    grep -v 'path lines are the old form' "$tmp/plan.err" >&2 || true
+    return "$st"
 }
 
+for use_conf in "$conf" "$globconf"; do
 # docs-only: matched ignore paths, smoke still runs.
 eq "$(plan_files $'README.md\ndocs/GUIDE.md' pull_request)" "smoke" "docs-only"
 
@@ -57,6 +74,9 @@ eq "$(plan_files $'server/my file.js' pull_request)" $'smoke\nserver' "path with
 # unmatched file, and unmatched next to a matched file: every suite.
 eq "$(plan_files $'tools/x.sh' pull_request)" $'smoke\nserver\nweb' "unmatched path"
 eq "$(plan_files $'server/a.js\ntools/x.sh' pull_request)" $'smoke\nserver\nweb' "unmatched widens"
+
+done
+unset use_conf
 
 # no config file: default, even in release mode.
 eq "$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
@@ -182,9 +202,56 @@ else
     ok
 fi
 
+# owners: the most specific path wins, ignore can sit inside an owned folder, uses adds a suite.
+oconf=$tmp/owners.conf
+cat > "$oconf" <<'EOF'
+suite server true
+suite web true
+suite api true
+owns server server
+owns api server/api
+owns web web
+ignore server/README.md
+uses web server/mock_ws.js
+uses web shared
+ignore docs
+uses web docs/api.md
+EOF
+oplan() {
+    env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
+        CI_SUITES_CONFIG="$oconf" CI_SUITES_FILES="$1" CI_SUITES_EVENT=pull_request bash "$tool" plan
+}
+eq "$(oplan server/api/x.js)" "api" "nested owner wins"
+eq "$(oplan server/apix.js)" "server" "prefix is a folder, not a string"
+eq "$(oplan server/README.md)" "" "ignore inside an owned folder"
+eq "$(oplan docs/api.md)" "web" "explicit uses beats ignore"
+eq "$(oplan server/mock_ws.js)" $'server\nweb' "uses adds to the owner"
+eq "$(oplan shared/util.js)" $'server\nweb\napi' "uses alone does not own: unowned runs all"
+eq "$(oplan '')" $'server\nweb\napi' "empty diff, no always: every suite"
+eq "$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" CI_SUITES_CONFIG="$oconf" \
+    bash "$tool" why server/api/x.js server/mock_ws.js tools/x.sh)" \
+    $'server/api/x.js: api (owns api server/api)\nserver/mock_ws.js: server,web (owns server server; uses web server/mock_ws.js)\ntools/x.sh: all (no owner)' "why"
+# no name is special: a suite called smoke runs only when something picks it.
+printf 'suite smoke true\nsuite web true\nowns web web\n' > "$tmp/nosmoke.conf"
+eq "$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" CI_SUITES_CONFIG="$tmp/nosmoke.conf" \
+    CI_SUITES_FILES=web/a.js CI_SUITES_EVENT=pull_request bash "$tool" plan)" "web" "smoke is not special in owners form"
+badconf() {
+    printf "$1" > "$tmp/badowners.conf"
+    if env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" CI_SUITES_CONFIG="$tmp/badowners.conf" \
+        CI_SUITES_FILES=x bash "$tool" plan >/dev/null 2>&1; then fail "should reject: $2"; else ok; fi
+}
+badconf 'suite a true\nowns a src/*\n' "pattern in owns"
+badconf 'suite a true\nowns a ../x\n' "path outside the repo"
+badconf 'suite a true\nowns a /abs\n' "absolute path"
+badconf 'suite a true\nsuite b true\nowns a src\nowns b src/\n' "two owners"
+badconf 'suite a true\nowns a src\nignore src\n' "owned and ignored"
+badconf 'suite a true\nowns a src\npath x/* a\n' "mixed forms"
+badconf 'suite a true\nalways b\n' "unknown always suite"
+badconf 'suite a true\nowns a .\n' "repo root as owner"
+
 # v1.4.0 names, kept for one release.
 old=$tmp/old.conf
-sed 's/^suite /lane /' "$conf" > "$old"
+sed 's/^suite /lane /' "$globconf" > "$old"
 eq "$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
     CI_LANES_CONFIG="$old" CI_LANES_FILES=server/a.js CI_LANES_EVENT=pull_request \
     bash "$(dirname "$tool")/ci_lanes.sh" plan)" $'smoke\nserver' "old names: shim, CI_LANES_*, lane lines"

@@ -19,17 +19,28 @@ suite smoke npm test --silent
 suite server npm test
 suite web npm --prefix web test
 
-path server/* server
-path web/* web
-path *.md ignore
-path docs/* ignore
+always smoke
+owns server server
+owns web web
+uses web server/mock_ws_harness.js
+ignore docs
+ignore README.md
 ```
 
-`suite <name> <command>` and `path <glob> <suite>`. Globs are bash patterns: `*` matches any text, including `/`. First matching path line wins. `ignore` matches the file and adds no command. `smoke` always runs. A changed file that matches nothing runs every suite. A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every suite. A pull request diffs the PR base (`CI_SUITES_BASE`). Local `check.sh` diffs the merge-base with `origin/main` (`KIT_MAIN_BRANCH`) against the working tree, plus untracked files. No `origin` ref runs every suite. A rename counts both paths. A missing PR base runs every suite. `qa.sh batch` and `qa.sh release` run every suite.
+Folder ownership, no patterns and no special names:
+- `suite <name> <command>`: the command runs from the repo root.
+- `owns <suite> <path>`: the suite owns that folder or file and everything under it. Each changed file goes to the most specific `owns` or `ignore` path that covers it, so `owns api server/api` beats `owns server server` for `server/api/x.js`. A path has one owner.
+- `uses <suite> <path>`: the suite also runs when that path changes (a shared fixture). It adds to the owner and does not own the path.
+- `ignore <path>`: changes there add no suite, except an explicit `uses` line for that file or a folder inside it (`ignore docs` plus `uses web docs/api.md` runs `web` for that file).
+- `always <suite>`: runs on every plan.
+
+A changed file that nothing owns or ignores runs every suite, so a new top-level folder is tested until someone gives it an owner. `kit/tools/ci_suites.sh why <file>…` prints which suites each file adds and the line that decides it.
+
+A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every suite. A pull request diffs the PR base (`CI_SUITES_BASE`). Local `check.sh` diffs the merge-base with `origin/main` (`KIT_MAIN_BRANCH`) against the working tree, plus untracked files. No `origin` ref runs every suite. A rename counts both paths. A missing PR base runs every suite. `qa.sh batch` and `qa.sh release` run every suite.
 
 Copy the `CI_SUITES_*` env from the tests template into an existing `.github/workflows/tests.yml`, or the PR diff has no base sha and every suite runs.
 
-v1.4.0 names (`lanes.conf`, `lane` lines, `ci_lanes.sh`, `CI_LANES_*`, `KIT_LANES_FILE`) still work until v1.6.0. A new name wins when both are set.
+Old forms still work until v1.7.0, with a warning: `path <glob> <suite|ignore>` lines (first match wins, and a suite named `smoke` always runs), and the v1.4.0 names (`lanes.conf`, `lane` lines, `ci_lanes.sh`, `CI_LANES_*`, `KIT_LANES_FILE`; a new name wins when both are set). One file can't mix `path` lines with `owns`/`uses`/`always`/`ignore`.
 
 ## Where jobs run
 By default all CI runs on GitHub-hosted Linux (`ubuntu-latest`). A project can opt in to its own Mac 🍎 as a self-hosted runner. The choice is made per job by one expression in the workflow:

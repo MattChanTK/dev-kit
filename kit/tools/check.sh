@@ -1,7 +1,7 @@
 #!/bin/bash
 # Every fast test, one line per suite plus failures.
 # No suites.conf: KIT_CHECKS in kit.env, one command per line, as before.
-# suites.conf at the repo root: smoke plus the suites for this diff (ci_suites.sh).
+# suites.conf at the repo root: the suites ci_suites.sh picks for this diff (always + owners).
 # Always: changelog size, agent rules file, lint_repo.py workflows (Mac CI steps in a lane).
 # Runs the kit's own tool tests (via run_kit_test.sh, a clean env) only when kit/ changed (kit_selftest.sh;
 # KIT_SELFTEST=1 forces them). Exits 1 if any suite fails.
@@ -53,7 +53,7 @@ if [ "${selftest%% *}" != skip ]; then   # unsure = run
 else
     echo "Kit:    self-tests ${selftest}"
 fi
-# No suites.conf: every KIT_CHECKS line. With one: ci_suites.sh picks smoke plus the suites for this diff.
+# No suites.conf: every KIT_CHECKS line. With one: ci_suites.sh picks the suites for this diff.
 suite_plan=$("$KIT_DIR/tools/ci_suites.sh" plan) || { echo "CHECK FAILED: ci_suites"; exit 1; }
 if [ "$suite_plan" = default ]; then
     while IFS= read -r cmd; do

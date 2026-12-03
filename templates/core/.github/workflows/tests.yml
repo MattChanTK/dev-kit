@@ -1,6 +1,6 @@
 # Fast checks on every PR and push to main: kit/tools/check.sh.
 # No suites.conf: kit tests + every KIT_CHECKS line, as before.
-# suites.conf at the repo root: smoke plus the suites for the diff. Push to main, a v* tag, or a manual run: every suite.
+# suites.conf at the repo root: always suites plus the owners of the changed files. Push to main, a v* tag, or a manual run: every suite.
 # Make `tests` a required check on main.
 # Runs on GitHub-hosted ubuntu-latest by default. Private repo with the Actions variable KIT_MAC_RUNNER
 # (set by kit/ops/setup_mac_runner.sh register): runs on your self-hosted runner; jobs wait while it sleeps.
