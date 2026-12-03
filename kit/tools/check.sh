@@ -60,7 +60,9 @@ if [ "$lane_plan" = default ]; then
         [ -n "${cmd// }" ] && run "Repo:   " "$cmd"
     done <<< "${KIT_CHECKS:-}"
 else
-    run "Repo:   " "$KIT_DIR/tools/ci_lanes.sh run"
+    while IFS= read -r lane; do
+        [ -n "$lane" ] && run "Repo:   " "$KIT_DIR/tools/ci_lanes.sh run $lane"
+    done <<< "$lane_plan"
 fi
 if [ ${#failed[@]} -gt 0 ]; then
     printf 'CHECK FAILED: %s\n' "${failed[@]+"${failed[@]}"}"

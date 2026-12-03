@@ -1,6 +1,6 @@
 #!/bin/bash
 # ci_lanes.sh: docs-only, one lane, several lanes, an unmatched path, no config, release mode.
-# Also the git diff (previous commit and PR base) and that run executes only the picked commands.
+# Also the git diff (whole branch vs origin/main, rename both paths, PR base) and that run executes only the picked commands.
 # No network. Bash 3.2 and BSD tools.
 set -euo pipefail
 tool=$(cd "$(dirname "$0")" && pwd)/ci_lanes.sh
@@ -102,22 +102,22 @@ env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" \
 eq "$bad_st" "1" "run stops nonzero"
 eq "$(cat "$ran")" $'smoke\nserver' "run continues after a failure"
 
-# git: previous commit, and a PR base that covers more than the last commit.
+# git: no origin runs every lane. A branch with two commits (server, then web) runs both.
+# A rename counts the old path and the new path. PR base still uses CI_LANES_BASE.
+g() { git -c user.email=t@example.com -c user.name=t -c init.defaultBranch=main "$@"; }
 repo=$tmp/repo
 mkdir -p "$repo/server" "$repo/web"
-git -C "$repo" -c init.defaultBranch=main init -q
-git -C "$repo" config user.email t@example.com
-git -C "$repo" config user.name t
+g -C "$repo" init -q
 echo '# hi' > "$repo/README.md"
-git -C "$repo" add README.md
-git -C "$repo" commit -qm docs
+g -C "$repo" add README.md
+g -C "$repo" commit -qm docs
 base_sha=$(git -C "$repo" rev-parse HEAD)
 echo s > "$repo/server/a.js"
-git -C "$repo" add server/a.js
-git -C "$repo" commit -qm server
+g -C "$repo" add server/a.js
+g -C "$repo" commit -qm server
 echo w > "$repo/web/b.js"
-git -C "$repo" add web/b.js
-git -C "$repo" commit -qm web
+g -C "$repo" add web/b.js
+g -C "$repo" commit -qm web
 
 plan_git() {
     (
@@ -127,13 +127,50 @@ plan_git() {
             CI_LANES_EVENT="${2:-}" \
             CI_LANES_REF="${3:-}" \
             CI_LANES_BASE="${4:-}" \
+            KIT_MAIN_BRANCH="${5:-main}" \
             bash "$tool" plan
     )
 }
-eq "$(plan_git "$repo")" $'smoke\nweb' "previous commit"
+eq "$(plan_git "$repo")" $'smoke\nserver\nweb' "no origin runs all"
 eq "$(plan_git "$repo" pull_request '' "$base_sha")" $'smoke\nserver\nweb' "PR base"
-# no PR base must not look like the previous commit (that would be web only).
 eq "$(plan_git "$repo" pull_request)" $'smoke\nserver\nweb' "PR without base runs all"
+
+track=$tmp/track
+g init -q --bare "$tmp/track.git"
+mkdir -p "$track/server"
+g -C "$track" init -q
+g -C "$track" remote add origin "$tmp/track.git"
+echo '# hi' > "$track/README.md"
+g -C "$track" add README.md
+g -C "$track" commit -qm docs
+g -C "$track" push -q origin main
+echo dirty > "$track/server/dirty.js"
+eq "$(plan_git "$track")" $'smoke\nserver' "uncommitted file on main"
+rm -f "$track/server/dirty.js"
+g -C "$track" checkout -q -b feature
+echo s > "$track/server/a.js"
+g -C "$track" add server/a.js
+g -C "$track" commit -qm server
+mkdir -p "$track/web"
+echo w > "$track/web/b.js"
+g -C "$track" add web/b.js
+g -C "$track" commit -qm web
+eq "$(plan_git "$track")" $'smoke\nserver\nweb' "two commits on a branch"
+
+mvrepo=$tmp/mv
+mkdir -p "$mvrepo/server"
+g init -q --bare "$tmp/mv.git"
+g -C "$mvrepo" init -q
+g -C "$mvrepo" remote add origin "$tmp/mv.git"
+echo u > "$mvrepo/server/util.js"
+g -C "$mvrepo" add server/util.js
+g -C "$mvrepo" commit -qm util
+g -C "$mvrepo" push -q origin main
+g -C "$mvrepo" checkout -q -b move
+mkdir -p "$mvrepo/web"
+g -C "$mvrepo" mv server/util.js web/util.js
+g -C "$mvrepo" commit -qm move
+eq "$(plan_git "$mvrepo")" $'smoke\nserver\nweb' "rename counts both paths"
 
 # a broken config fails closed.
 echo 'path nope/* missing' > "$tmp/broken.conf"

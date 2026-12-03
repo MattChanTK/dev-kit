@@ -1,7 +1,7 @@
 # Changelog
 
 ## v1.4.0 (2026-12-03)
-- Optional repo-root `lanes.conf`: path globs pick which commands `check.sh` runs. No file: every `KIT_CHECKS` line, as before. `smoke` always runs. An unmatched path runs every lane. A push to main, a `v*` tag, or `workflow_dispatch` runs every lane.
+- Optional repo-root `lanes.conf`: path globs pick which commands `check.sh` runs. No file: every `KIT_CHECKS` line, as before. `smoke` always runs. An unmatched path runs every lane. A push to main, a `v*` tag, or `workflow_dispatch` runs every lane. Local `check.sh` diffs against `origin/main` (the whole branch, plus uncommitted files); no origin ref runs every lane. A rename counts both paths. `qa.sh batch` and `qa.sh release` run every lane.
 - Upgrade: `kit/tools/kit.sh update v1.4.0`. To opt in, add `lanes.conf` (see `templates/core/lanes.conf.example`) and copy the `CI_LANES_*` env from `templates/core/.github/workflows/tests.yml`.
 
 ## v1.3.1 (2026-12-02)

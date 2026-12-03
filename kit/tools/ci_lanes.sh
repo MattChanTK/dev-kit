@@ -1,12 +1,14 @@
 #!/bin/bash
 # Which commands check.sh runs, from an optional lanes.conf at the repo root (not inside kit/).
-#   kit/tools/ci_lanes.sh plan    lane names, one per line, or "default" when there is no config
-#   kit/tools/ci_lanes.sh run     run those commands from the repo root (default: print and exit 0)
+#   kit/tools/ci_lanes.sh plan          lane names, one per line, or "default" when there is no config
+#   kit/tools/ci_lanes.sh run           run those commands from the repo root (default: print and exit 0)
+#   kit/tools/ci_lanes.sh run <lane>    run that one lane's command
 # No lanes.conf: default. check.sh then runs every KIT_CHECKS line, as before.
 # The smoke lane always runs when it is defined. A changed file that matches no glob runs every lane.
 # Push to the main branch, a tag (refs/tags/*), or workflow_dispatch runs every lane.
 # Diff: CI_LANES_BASE...CI_LANES_HEAD (PR base sha, or the previous tip on a push).
-# With neither set: the previous commit, plus uncommitted tracked and untracked files.
+# With neither set: merge-base with origin/$KIT_MAIN_BRANCH against the working tree, plus untracked files.
+# No origin ref: every lane. Renames count both paths (--no-renames).
 # CI_LANES_FILES (tests): newline-separated paths, skips git. Globs are bash patterns; * matches '/'.
 # path <glob> ignore   the file is matched and adds no lane. First matching path line wins.
 # Bash 3.2 (macOS) and BSD tools. No jq, no yq.
@@ -255,27 +257,28 @@ runs_all() {
 }
 
 git_names() {
-    local base head_rev
+    local base head_rev main ref mb
     base=${CI_LANES_BASE:-}
     head_rev=${CI_LANES_HEAD:-HEAD}
     case "$base" in -*) echo "ci_lanes: bad base" >&2; return 1 ;; esac
     case "$head_rev" in -*) echo "ci_lanes: bad head" >&2; return 1 ;; esac
     if [ -n "$base" ]; then
-        git --no-pager diff -z --name-only "${base}...${head_rev}"
+        git --no-pager diff -z --name-only --no-renames "${base}...${head_rev}"
         return
     fi
-    if git rev-parse --verify -q 'HEAD~1' >/dev/null; then
-        git --no-pager diff -z --name-only 'HEAD~1' || return 1
-        git ls-files -z --others --exclude-standard
-        return
+    # Same base as kit_selftest.sh. Every commit on the branch counts, not only HEAD~1.
+    main=${KIT_MAIN_BRANCH:-main}
+    ref="origin/$main"
+    if ! git rev-parse --verify -q "$ref" >/dev/null; then
+        echo "ci_lanes: no $ref; running all lanes" >&2
+        return 2
     fi
-    if git rev-parse --verify -q HEAD >/dev/null; then
-        git --no-pager diff-tree -z --root --no-commit-id --name-only -r HEAD || return 1
-        git ls-files -z --others --exclude-standard
-        return
-    fi
-    echo "ci_lanes: not a git checkout and no CI_LANES_FILES" >&2
-    return 1
+    mb=$(git merge-base HEAD "$ref") || {
+        echo "ci_lanes: no merge-base with $ref; running all lanes" >&2
+        return 2
+    }
+    git --no-pager diff -z --name-only --no-renames "$mb" || return 1
+    git ls-files -z --others --exclude-standard
 }
 
 load_changed() {
@@ -304,6 +307,12 @@ load_changed() {
     fi
     tmp=$(mktemp "${TMPDIR:-/tmp}/ci-lanes.XXXXXX")
     git_names >"$tmp" && st=0 || st=$?
+    if [ "$st" -eq 2 ]; then
+        rm -f "$tmp"
+        select_all
+        force_all=1
+        return 0
+    fi
     if [ "$st" -ne 0 ]; then
         rm -f "$tmp"
         return 1
@@ -333,6 +342,17 @@ print_selected() {
     done
 }
 
+run_one() {
+    local name=$1 cmd
+    if ! command_for "$name" >/dev/null; then
+        echo "ci_lanes: no command for $name" >&2
+        return 1
+    fi
+    cmd=$(command_for "$name") || return 1
+    printf 'ci_lanes: %s\n' "$name"
+    bash -c "$cmd"
+}
+
 run_selected() {
     local name cmd st=0
     for name in "${lane_names[@]+"${lane_names[@]}"}"; do
@@ -345,8 +365,9 @@ run_selected() {
 }
 
 main() {
-    local cmd loaded root
+    local cmd loaded root only
     cmd=${1:-run}
+    only=${2:-}
     case "$cmd" in
         plan|run) ;;
         -h|--help) usage ;;
@@ -361,6 +382,10 @@ main() {
         exit 0
     fi
     if [ "$loaded" -ne 0 ]; then exit 1; fi
+    if [ "$cmd" = run ] && [ -n "$only" ]; then
+        run_one "$only"
+        return
+    fi
     decide || exit 1
     if [ "$cmd" = plan ]; then
         print_selected

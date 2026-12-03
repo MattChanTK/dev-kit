@@ -25,7 +25,7 @@ path *.md ignore
 path docs/* ignore
 ```
 
-`lane <name> <command>` and `path <glob> <lane>`. Globs are bash patterns: `*` matches any text, including `/`. First matching path line wins. `ignore` matches the file and adds no command. `smoke` always runs. A changed file that matches nothing runs every lane. A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every lane. A pull request diffs the PR base (`CI_LANES_BASE`). Local `check.sh` diffs the previous commit, plus uncommitted files. A missing PR base runs every lane.
+`lane <name> <command>` and `path <glob> <lane>`. Globs are bash patterns: `*` matches any text, including `/`. First matching path line wins. `ignore` matches the file and adds no command. `smoke` always runs. A changed file that matches nothing runs every lane. A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every lane. A pull request diffs the PR base (`CI_LANES_BASE`). Local `check.sh` diffs the merge-base with `origin/main` (`KIT_MAIN_BRANCH`) against the working tree, plus untracked files. No `origin` ref runs every lane. A rename counts both paths. A missing PR base runs every lane. `qa.sh batch` and `qa.sh release` run every lane.
 
 Copy the `CI_LANES_*` env from the tests template into an existing `.github/workflows/tests.yml`, or the PR diff has no base sha and every lane runs.
 

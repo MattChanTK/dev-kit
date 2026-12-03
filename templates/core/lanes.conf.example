@@ -8,7 +8,7 @@
 # smoke always runs, when that lane exists.
 # A changed file that matches no path runs every lane.
 # A push to main, a v* tag, or a manual workflow run runs every lane.
-# A pull request diffs the PR base. Local check.sh diffs the previous commit, plus uncommitted files.
+# A pull request diffs the PR base. Local check.sh diffs origin/main (every commit on the branch, plus uncommitted files). No origin ref: every lane.
 
 lane smoke echo smoke
 lane server npm test
