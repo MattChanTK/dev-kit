@@ -48,7 +48,7 @@ Don't change `kit/` for one project's needs. Project-specific tools go in the pr
 
 | File | Tracked? | Holds |
 |---|---|---|
-| `kit.env` | yes | core settings the kit reads (`KIT_*`): checks to run, QA commands, protected checkout, worktree root, required checks, lint options |
+| `kit.env` | yes | core settings the kit reads (`KIT_*`): checks to run, QA commands, protected checkout, worktree root, required checks, lint options, optional commit trailer (`KIT_ATTRIBUTION`, opt-in) |
 | `kit.ios.env` | yes | iOS add-on settings (project and scheme, Swift gate, Mac pass hooks, layout check, What to Test lint). `install.sh --ios` copies it from `templates/ios/kit.ios.env` if missing. Read after `kit.env`, only when `kit/ios/` is installed |
 | `.env.local` | no (git-ignored) | secrets and keys (list more env files, e.g. `.env`, in `KIT_SECRET_ENV_FILES`) |
 | `CLAUDE.local.md` | no (git-ignored) | private machine facts (device, team, bundle IDs) |
