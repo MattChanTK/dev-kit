@@ -6,7 +6,7 @@ Several sessions (people or agents) often work on one repo at once. The kit keep
 flowchart LR
     start(["new task"]) --> wt["worktree.sh create name<br/>(new branch from main)"]
     wt --> edit["edit code + docs"]
-    edit --> chk["check.sh<br/>(KIT_CHECKS or lanes.conf,<br/>+ kit tests if kit/ changed)"]
+    edit --> chk["check.sh<br/>(KIT_CHECKS or suites.conf,<br/>+ kit tests if kit/ changed)"]
     chk -->|"red"| edit
     chk -->|"green"| cm["commit.sh 'msg' files<br/>(named files only, secret scan,<br/>trailer only if KIT_ATTRIBUTION set)"]
     cm --> push["push.sh<br/>(list commits, scan, push)"]

@@ -33,7 +33,7 @@ When {{OWNER}} says "merge" on a PR, that is the yes: wait for the required chec
 Never merge with required checks red or missing. {{List required checks, e.g. `tests`.}}
 Ask first: push, deploy, anything that calls a paid API, anything that changes live data.
 Feature and fix PRs: add a test that fails if the change breaks. Strongly recommended, not a gate. Skip when overkill (tiny, docs, tooling, hard-to-test UI) and say why in the PR.
-Optional `lanes.conf` (repo root, see `lanes.conf.example`): `check.sh` runs the `smoke` lane plus lanes whose path globs match the diff. No file: every `KIT_CHECKS` line, as before. Push to main, a `v*` tag, or a manual run runs every lane. A changed file that matches nothing runs every lane.
+Optional `suites.conf` (repo root, see `suites.conf.example`): `check.sh` runs the `smoke` suite plus suites whose path globs match the diff. No file: every `KIT_CHECKS` line, as before. Push to main, a `v*` tag, or a manual run runs every suite. A changed file that matches nothing runs every suite.
 
 ## QA
 `kit/tools/qa.sh` is the single QA entry point: `smoke` (dev, dirty OK), `pr N` (one PR in a temp worktree), `batch N…` (stack PRs, layout check if UI changed), `release NAME` (GO or NO-GO). Commands come from kit.env (KIT_QA_*). `--print-plan` shows the steps. It never merges, pushes to main, uploads or calls paid APIs.
@@ -49,7 +49,7 @@ A layout-check failure (missing dump, timeout) is real: bring it to {{OWNER}}, d
 - `docs/GLOSSARY.md`, `docs/CODE_OVERVIEW.md`, `docs/code/`, `docs/TESTING.md`.
 
 ## Shortcuts
-- `kit/tools/check.sh`: every fast test (`KIT_CHECKS`, or `lanes.conf` lanes when that file exists; plus kit self-tests when kit/ changed). Runs freely.
+- `kit/tools/check.sh`: every fast test (`KIT_CHECKS`, or `suites.conf` suites when that file exists; plus kit self-tests when kit/ changed). Runs freely.
 - `kit/tools/commit.sh "message" file…`: stages only the named files, secret-scans, commits. Adds a trailer only when `KIT_ATTRIBUTION` is set (opt-in).
 - `kit/tools/push.sh`: lists outgoing commits, scans, pushes. Ask first.
 - `kit/tools/worktree.sh create|list|remove|prune`.

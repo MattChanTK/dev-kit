@@ -1,0 +1,20 @@
+# Optional. Copy to suites.conf at the repo root (next to kit.env, not inside kit/).
+# No suites.conf: kit/tools/check.sh runs every KIT_CHECKS line, as before.
+#
+#   suite <name> <command>     command runs from the repo root, via bash -c
+#   path <glob> <suite>        first match wins. Bash patterns: * matches across /, including deeper files.
+#   path <glob> ignore         this file is matched and adds no suite (docs).
+#
+# smoke always runs, when that suite exists.
+# A changed file that matches no path runs every suite.
+# A push to main, a v* tag, or a manual workflow run runs every suite.
+# A pull request diffs the PR base. Local check.sh diffs origin/main (every commit on the branch, plus uncommitted files). No origin ref: every suite.
+
+suite smoke echo smoke
+suite server npm test
+suite web npm --prefix web test
+
+path server/* server
+path web/* web
+path *.md ignore
+path docs/* ignore

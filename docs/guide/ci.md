@@ -3,21 +3,21 @@
 ## Workflows a project gets
 | Template | Check name | Runs |
 |---|---|---|
-| `templates/core/.github/workflows/tests.yml` | `tests` | secret scan + `check.sh` (all suites, or `lanes.conf` lanes), in a light lane |
+| `templates/core/.github/workflows/tests.yml` | `tests` | secret scan + `check.sh` (all suites, or `suites.conf` suites), in a light lane |
 | 📱 `templates/ios/.github/workflows/swift.yml` | `swift ready` | Swift tests, unsigned Debug (and by dispatch Release and layouts) on a Mac |
 | `templates/ops/.github/workflows/daily-data.yml` | (opt-in) | keyed data for a daily bot, see [Daily bot](daily-bot.md) |
 
 Make `tests` (and `swift ready` for iOS) required on main: `kit/tools/protect_main.sh --apply`.
 
-## Path lanes (optional)
-`lane.sh` is the run queue (heavy / light / quick). Path lanes are different: which test commands run for a diff.
+## Path suites (optional)
+`lane.sh` is the run queue (heavy / light / quick), not this. Path suites pick which test commands run for a diff.
 
-No `lanes.conf` at the repo root: `check.sh` runs every `KIT_CHECKS` line, as before. Add `lanes.conf` to opt in (starter: `templates/core/lanes.conf.example`). `kit.sh update` replaces `kit/`, so the file stays next to `kit.env`, not inside `kit/`.
+No `suites.conf` at the repo root: `check.sh` runs every `KIT_CHECKS` line, as before. Add `suites.conf` to opt in (starter: `templates/core/suites.conf.example`). `kit.sh update` replaces `kit/`, so the file stays next to `kit.env`, not inside `kit/`.
 
 ```
-lane smoke npm test --silent
-lane server npm test
-lane web npm --prefix web test
+suite smoke npm test --silent
+suite server npm test
+suite web npm --prefix web test
 
 path server/* server
 path web/* web
@@ -25,9 +25,11 @@ path *.md ignore
 path docs/* ignore
 ```
 
-`lane <name> <command>` and `path <glob> <lane>`. Globs are bash patterns: `*` matches any text, including `/`. First matching path line wins. `ignore` matches the file and adds no command. `smoke` always runs. A changed file that matches nothing runs every lane. A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every lane. A pull request diffs the PR base (`CI_LANES_BASE`). Local `check.sh` diffs the merge-base with `origin/main` (`KIT_MAIN_BRANCH`) against the working tree, plus untracked files. No `origin` ref runs every lane. A rename counts both paths. A missing PR base runs every lane. `qa.sh batch` and `qa.sh release` run every lane.
+`suite <name> <command>` and `path <glob> <suite>`. Globs are bash patterns: `*` matches any text, including `/`. First matching path line wins. `ignore` matches the file and adds no command. `smoke` always runs. A changed file that matches nothing runs every suite. A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every suite. A pull request diffs the PR base (`CI_SUITES_BASE`). Local `check.sh` diffs the merge-base with `origin/main` (`KIT_MAIN_BRANCH`) against the working tree, plus untracked files. No `origin` ref runs every suite. A rename counts both paths. A missing PR base runs every suite. `qa.sh batch` and `qa.sh release` run every suite.
 
-Copy the `CI_LANES_*` env from the tests template into an existing `.github/workflows/tests.yml`, or the PR diff has no base sha and every lane runs.
+Copy the `CI_SUITES_*` env from the tests template into an existing `.github/workflows/tests.yml`, or the PR diff has no base sha and every suite runs.
+
+v1.4.0 names (`lanes.conf`, `lane` lines, `ci_lanes.sh`, `CI_LANES_*`, `KIT_LANES_FILE`) still work until v1.6.0. A new name wins when both are set.
 
 ## Where jobs run
 By default all CI runs on GitHub-hosted Linux (`ubuntu-latest`). A project can opt in to its own Mac 🍎 as a self-hosted runner. The choice is made per job by one expression in the workflow:
