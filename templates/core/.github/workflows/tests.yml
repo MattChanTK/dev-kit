@@ -1,4 +1,6 @@
-# Fast checks on every PR and push to main: kit/tools/check.sh (kit tests + KIT_CHECKS in kit.env).
+# Fast checks on every PR and push to main: kit/tools/check.sh.
+# No lanes.conf: kit tests + every KIT_CHECKS line, as before.
+# lanes.conf at the repo root: smoke plus the lanes for the diff. Push to main, a v* tag, or a manual run: every lane.
 # Make `tests` a required check on main.
 # Runs on GitHub-hosted ubuntu-latest by default. Private repo with the Actions variable KIT_MAC_RUNNER
 # (set by kit/ops/setup_mac_runner.sh register): runs on your self-hosted runner; jobs wait while it sleeps.
@@ -12,6 +14,8 @@ on:
     types: [opened, synchronize, reopened, labeled]   # labeled: adding ci-on-github re-runs
   push:
     branches: [main]
+    tags: ['v*']   # release tag: check.sh runs every lane
+  workflow_dispatch:   # manual run: every lane
 jobs:
   tests:
     runs-on: ${{ github.event.repository.private && vars.KIT_MAC_RUNNER != '' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON(format('["self-hosted","macOS","{0}"]', vars.KIT_MAC_RUNNER)) || 'ubuntu-latest' }}
@@ -27,3 +31,8 @@ jobs:
           fetch-depth: 0
       - run: kit/tools/lane.sh light -- python3 kit/tools/scan_secrets.py --all
       - run: touch CLAUDE.local.md && kit/tools/lane.sh light -- kit/tools/check.sh
+        env:
+          CI_LANES_EVENT: ${{ github.event_name }}
+          CI_LANES_REF: ${{ github.ref }}
+          CI_LANES_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_LANES_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}

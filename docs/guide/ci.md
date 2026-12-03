@@ -3,11 +3,31 @@
 ## Workflows a project gets
 | Template | Check name | Runs |
 |---|---|---|
-| `templates/core/.github/workflows/tests.yml` | `tests` | secret scan + `check.sh`, in a light lane |
+| `templates/core/.github/workflows/tests.yml` | `tests` | secret scan + `check.sh` (all suites, or `lanes.conf` lanes), in a light lane |
 | 📱 `templates/ios/.github/workflows/swift.yml` | `swift ready` | Swift tests, unsigned Debug (and by dispatch Release and layouts) on a Mac |
 | `templates/ops/.github/workflows/daily-data.yml` | (opt-in) | keyed data for a daily bot, see [Daily bot](daily-bot.md) |
 
 Make `tests` (and `swift ready` for iOS) required on main: `kit/tools/protect_main.sh --apply`.
+
+## Path lanes (optional)
+`lane.sh` is the run queue (heavy / light / quick). Path lanes are different: which test commands run for a diff.
+
+No `lanes.conf` at the repo root: `check.sh` runs every `KIT_CHECKS` line, as before. Add `lanes.conf` to opt in (starter: `templates/core/lanes.conf.example`). `kit.sh update` replaces `kit/`, so the file stays next to `kit.env`, not inside `kit/`.
+
+```
+lane smoke npm test --silent
+lane server npm test
+lane web npm --prefix web test
+
+path server/* server
+path web/* web
+path *.md ignore
+path docs/* ignore
+```
+
+`lane <name> <command>` and `path <glob> <lane>`. Globs are bash patterns: `*` matches any text, including `/`. First matching path line wins. `ignore` matches the file and adds no command. `smoke` always runs. A changed file that matches nothing runs every lane. A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `workflow_dispatch` run runs every lane. A pull request diffs the PR base (`CI_LANES_BASE`). Local `check.sh` diffs the previous commit, plus uncommitted files. A missing PR base runs every lane.
+
+Copy the `CI_LANES_*` env from the tests template into an existing `.github/workflows/tests.yml`, or the PR diff has no base sha and every lane runs.
 
 ## Where jobs run
 By default all CI runs on GitHub-hosted Linux (`ubuntu-latest`). A project can opt in to its own Mac 🍎 as a self-hosted runner. The choice is made per job by one expression in the workflow:
