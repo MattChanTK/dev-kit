@@ -32,6 +32,7 @@ Each project vendors `kit/` at a release tag (`kit/VERSION`). Upgrades happen on
 | `kit/tools/commit.sh`, `push.sh` | commit only named files with secret scan; optional `KIT_ATTRIBUTION` trailer (opt-in); push after listing and scanning |
 | `kit/tools/scan_secrets.py` | blocks CLAUDE.local.md / .env.local values (more env files, e.g. `.env`, via `KIT_SECRET_ENV_FILES`), git email, key shapes |
 | `kit/tools/agent_rules.sh` | one copy of the agent rules: AGENTS.md, CLAUDE.md a symlink to it; `--check` reports only |
+| `kit/roles/staff-engineer.md` | optional working template: one lead agent session (Staff Engineer) with written authority to approve plans, push and PRs and review code; the owner keeps merges, paid actions, accounts. Off until the owner names one ([guide](docs/guide/staff-engineer.md)) |
 | `kit/tools/scrub_report.py` | scrub keys, tokens, emails, device IDs from logs |
 | `kit/tools/worktree.sh` | one worktree per session; prune when merged (squash aware) |
 | `kit/tools/lane.sh` | heavy/light run-queue slots so parallel sessions share one machine, plus quick slots (⚡, 30 s cap) for few-second jobs like CI gates; `lint_repo.py workflows` makes every self-hosted CI step use one; each run's output is also saved to `~/qa-logs/lane-*.log` for the dashboard |
