@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.1 (2026-12-05)
+- `kit/ios/select_xcode.sh`: reads `xcodebuild -version` whole before matching. The old `| head -1 | grep -q` pipe died of SIGPIPE under `pipefail` and failed the Swift workflow's first Mac step with the right Xcode active. New `kit/ios/test_select_xcode.sh` (fake late-writing xcodebuild).
+- Upgrade: `kit/tools/kit.sh update v1.6.1`.
+
 ## v1.6.0 (2026-12-03)
 - **Folder ownership for suites.** `suites.conf` now says which folders each suite owns instead of matching path patterns: `owns <suite> <path>`, `uses <suite> <path>` (shared fixture, adds without owning), `ignore <path>`, `always <suite>`. A path is a folder or file, no patterns. Each changed file goes to the most specific `owns`/`ignore` path; a file nothing covers runs every suite. No suite name is special: `smoke` runs every time only with `always smoke`.
 - `kit/tools/ci_suites.sh why <file>…` prints which suites each file adds and the line that decides it.

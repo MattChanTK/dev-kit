@@ -5,7 +5,10 @@
 # Else lists what is installed and exits 1.
 set -uo pipefail
 want=${1:?usage: kit/ios/select_xcode.sh <version>}
-if xcodebuild -version 2>/dev/null | head -1 | grep -q "Xcode ${want}"; then
+# Read the whole output first: `xcodebuild -version | head -1 | grep -q` dies of SIGPIPE under pipefail when
+# xcodebuild writes its second line after head exits, and reported an active Xcode as missing.
+active=$(xcodebuild -version 2>/dev/null) || active=
+if [ "${active%%$'\n'*}" = "Xcode ${want}" ] || [[ "${active%%$'\n'*}" == "Xcode ${want}."* ]]; then
     xcodebuild -version
     exit 0
 fi
