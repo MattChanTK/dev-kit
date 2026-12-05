@@ -7,6 +7,7 @@
 - `where` is skipped (no billed minute) unless the repo is private and `KIT_MAC_RUNNER` is set. When it runs it costs one GitHub minute per run, on the Mac path and on the fallback alike.
 - `lint_repo.py workflows` counts a job whose `runs-on` uses `outputs.runs_on` as self-hosted, so its steps must go through `lane.sh`. Tests: `kit/tools/test_ci_runner.sh` (fake gh), new `test_lint_repo.py` case.
 - The old suites forms (`path` globs, lane names, `ci_lanes.sh`) keep working one more release: removal moves to v1.8.0.
+- **Separate runner user.** `kit/ops/setup_mac_runner.sh register owner/repo [label] --user NAME` (and `remove … --user NAME`) runs the runner as a separate Standard macOS user: LaunchDaemon with `UserName`, `Nice 10`, `ProcessType Background`, low-priority IO; runner in `/Users/NAME/actions-runners/<repo>`; a job-completed hook wipes `_work` after every job. Refuses admin, root and the current user. Never touches the owner's files; prints `chmod 700 ~` advice when home is readable by others. Registration token passed straight to `config.sh`, never written or printed. `audit` also lists these daemons. Tests: 24 new fake checks in `kit/ops/test_setup_mac_runner.sh`.
 - `templates/ios/.github/workflows/swift.yml` is unchanged (its Mac job runs only on a label).
 - Upgrade: `kit/tools/kit.sh update v1.7.0`. If you use `KIT_MAC_RUNNER`, copy the `where` job and the new `tests` `needs`/`if`/`runs-on` lines from the template, then add the secret ([guide: CI](docs/guide/ci.md)).
 
