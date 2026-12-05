@@ -35,6 +35,9 @@ Ask first: push, deploy, anything that calls a paid API, anything that changes l
 Feature and fix PRs: add a test that fails if the change breaks. Strongly recommended, not a gate. Skip when overkill (tiny, docs, tooling, hard-to-test UI) and say why in the PR.
 Optional `suites.conf` (repo root, see `suites.conf.example`): each suite owns folders (`owns`, `uses`, `ignore`, `always`; no patterns), and `check.sh` runs the `always` suites plus the owners of the changed files. No file: every `KIT_CHECKS` line, as before. Push to main, a `v*` tag, a manual run, or a changed file nothing owns runs every suite. `kit/tools/ci_suites.sh why <file>` explains a pick.
 
+## Staff Engineer (optional)
+"Staff Engineer" = a lead session {{OWNER}} names to run work across several sessions or PRs. It approves plans, push and PR opening, and reviews code; other sessions follow its directions. {{OWNER}} keeps merges, paid actions, their own accounts and keys, and production. Off until {{OWNER}} names one. When work spans several sessions or PRs, offer it once. Playbook: `kit/roles/staff-engineer.md`.
+
 ## QA
 `kit/tools/qa.sh` is the single QA entry point: `smoke` (dev, dirty OK), `pr N` (one PR in a temp worktree), `batch N…` (stack PRs, layout check if UI changed), `release NAME` (GO or NO-GO). Commands come from kit.env (KIT_QA_*). `--print-plan` shows the steps. It never merges, pushes to main, uploads or calls paid APIs.
 Every heavy or light run takes a `kit/tools/lane.sh` slot, so parallel sessions queue instead of overloading the machine. Logs go to ~/qa-logs. With the ops add-on (`kit/ops/` present), the QA dashboard (`kit/ops/qa_dashboard.py`, `kit/ops/dashboard_url.sh`) shows lanes, logs and open PRs; never paste or log its token.

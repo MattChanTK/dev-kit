@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.6.2 (2026-12-05)
+- New optional working template `kit/roles/staff-engineer.md`: one lead agent session (Staff Engineer) the owner names, with written authority to approve plans, push and PR opening, and review code; feature sessions follow it. The owner keeps merges, paid actions, their accounts and keys, and production. Covers the delegation table, merge rule (green checks, zero open review threads, re-review after a late fix), integration branch and test page, handoff notes and start prompt, and lessons from a first release run this way. Docs only, no tool reads it.
+- `templates/core/AGENTS.md`: short "Staff Engineer (optional)" section so any agent knows the term and offers it once on multi-session work. Off until the owner names a lead.
+- Guide page `docs/guide/staff-engineer.md`.
+- Upgrade: `kit/tools/kit.sh update v1.6.2`. Optional: copy the "Staff Engineer (optional)" section into your AGENTS.md (before `## QA`). `kit.sh update` does not touch AGENTS.md.
+
 ## v1.6.1 (2026-12-05)
 - `kit/ios/select_xcode.sh`: reads `xcodebuild -version` whole before matching. The old `| head -1 | grep -q` pipe died of SIGPIPE under `pipefail` and failed the Swift workflow's first Mac step with the right Xcode active. New `kit/ios/test_select_xcode.sh` (fake late-writing xcodebuild).
 - Upgrade: `kit/tools/kit.sh update v1.6.1`.

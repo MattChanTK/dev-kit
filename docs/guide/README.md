@@ -19,6 +19,7 @@ Each page stands alone, so you can read only the one you need.
 | [CI](ci.md) | workflow templates, where jobs run, self-hosted Mac runner 🍎, Swift gate 📱 |
 | [Releasing dev-kit](releasing.md) | tags, Linux + macOS CI, semver |
 | [Daily maintenance bot](daily-bot.md) | scheduled agent runs |
+| [Staff Engineer (optional)](staff-engineer.md) | one lead agent session reviews and approves for the owner |
 | [Troubleshooting](troubleshooting.md) | common failures and fixes |
 | [Future work and contributing](contributing.md) | Linux runner, rules for kit changes |
 
