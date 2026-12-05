@@ -40,7 +40,7 @@ A push to main (`KIT_MAIN_BRANCH` if that is set), a `v*` tag, or a manual `work
 
 Copy the `CI_SUITES_*` env from the tests template into an existing `.github/workflows/tests.yml`, or the PR diff has no base sha and every suite runs.
 
-Old forms still work until v1.7.0, with a warning: `path <glob> <suite|ignore>` lines (first match wins, and a suite named `smoke` always runs), and the v1.4.0 names (`lanes.conf`, `lane` lines, `ci_lanes.sh`, `CI_LANES_*`, `KIT_LANES_FILE`; a new name wins when both are set). One file can't mix `path` lines with `owns`/`uses`/`always`/`ignore`.
+Old forms still work until v1.8.0, with a warning: `path <glob> <suite|ignore>` lines (first match wins, and a suite named `smoke` always runs), and the v1.4.0 names (`lanes.conf`, `lane` lines, `ci_lanes.sh`, `CI_LANES_*`, `KIT_LANES_FILE`; a new name wins when both are set). One file can't mix `path` lines with `owns`/`uses`/`always`/`ignore`.
 
 ## Where jobs run
 By default all CI runs on GitHub-hosted Linux (`ubuntu-latest`). A project can opt in to its own Mac 🍎 as a self-hosted runner. The choice is made per job by one expression in the workflow:
@@ -53,8 +53,16 @@ flowchart TB
     v -->|"no"| gh
     v -->|"yes"| l{"PR has label<br/>ci-on-github?"}
     l -->|"yes"| gh
-    l -->|"no"| mac["self-hosted Mac 🍎<br/>(waits while it sleeps)<br/>every step in a lane"]
+    l -->|"no"| f{"PR from a fork?"}
+    f -->|"yes"| gh
+    f -->|"no"| t{"secret<br/>KIT_RUNNER_STATUS_TOKEN set?"}
+    t -->|"no"| wait["self-hosted Mac 🍎<br/>(waits while it sleeps)"]
+    t -->|"yes"| on{"Mac runner online?"}
+    on -->|"yes"| mac["self-hosted Mac 🍎<br/>every step in a lane"]
+    on -->|"no, or API error"| gh
 ```
+
+The `where` job (`kit/tools/ci_runner.sh pick`, GitHub-hosted, a few seconds) makes this choice and `tests` runs where it says. It is skipped, so it costs nothing, unless the repo is private and `KIT_MAC_RUNNER` is set. When it runs it bills one GitHub minute, so a run on the Mac costs 1 minute instead of the whole job. A job already handed to the Mac waits if the Mac sleeps before it starts; re-run it, or add `ci-on-github`.
 
 ## Self-hosted Mac runner (optional, 🍎, private repos only)
 `kit/ops/setup_mac_runner.sh` installs a GitHub Actions runner as a launchd service in `~/actions-runners/<repo>` and sets the repo's `KIT_MAC_RUNNER` variable.
@@ -74,6 +82,7 @@ Set up (on the Mac, in the repo's checkout):
    - Runner already in `~/actions-runners/<repo>`: `kit/ops/setup_mac_runner.sh enable owner/repo [label]` (sets the variable only).
    - Runner somewhere else (set up by hand): `gh variable set KIT_MAC_RUNNER --repo owner/repo --body <label>`. Its label is in the repo's Settings > Actions > Runners. `audit` won't see it; to fix, remove it on GitHub and `register` again.
 3. Set the variable before step 4 merges, or CI goes to GitHub-hosted.
+   Optional, so CI falls back to GitHub-hosted while the Mac is off or asleep: make a fine-grained token (github.com > Settings > Developer settings > Fine-grained tokens) for **this repo only**, permission **Administration: Read-only**, nothing else, and save it as the repo Actions secret `KIT_RUNNER_STATUS_TOKEN` (`gh secret set KIT_RUNNER_STATUS_TOKEN --repo owner/repo`, paste at the prompt). `ci_runner.sh` never prints it. If it leaks, it reads this repo's settings: runners, deploy keys, webhooks, collaborators, branch rules; it cannot read code, secret values, or change anything. Revoke it on the same page.
 4. Copy `templates/core/.github/workflows/tests.yml` (runs `check.sh` in a light lane, so it queues with local runs and shows on the QA dashboard) (and `templates/ios/.github/workflows/swift.yml` for iOS) into `.github/workflows/`, keeping your env values. `kit/tools/check.sh`, commit, PR. That PR's CI should run on the Mac.
 
 Turn off: `kit/ops/setup_mac_runner.sh remove owner/repo`, or delete the variable in Settings > Secrets and variables > Actions (runner stays, CI goes to GitHub-hosted). If the machine is asleep, jobs wait for it.

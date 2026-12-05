@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.7.0 (2026-12-05)
+- **Mac when online, GitHub when not.** `templates/core/.github/workflows/tests.yml` has a new `where` job: new `kit/tools/ci_runner.sh pick` sends `tests` to the self-hosted runner (`KIT_MAC_RUNNER`) only when a runner with that label is online, and to GitHub-hosted when it is offline, the runner API fails, or anything is unclear. CI no longer waits for a sleeping Mac. The `tests` check name is unchanged.
+- The online check reads the repo's runner list with a new optional repo secret `KIT_RUNNER_STATUS_TOKEN` (fine-grained, this repo only, Administration: read). Without it, behaviour is as in v1.6: the Mac, waiting while it sleeps (with a warning in the log). Never printed.
+- Fork PRs now always run on GitHub-hosted (head repo must be the repo itself), on top of the private-repo and `ci-on-github` rules.
+- `where` is skipped (no billed minute) unless the repo is private and `KIT_MAC_RUNNER` is set. When it runs it costs one GitHub minute per run.
+- `lint_repo.py workflows` counts a job whose `runs-on` uses `outputs.runs_on` as self-hosted, so its steps must go through `lane.sh`. Tests: `kit/tools/test_ci_runner.sh` (fake gh), new `test_lint_repo.py` case.
+- The old suites forms (`path` globs, lane names, `ci_lanes.sh`) keep working one more release: removal moves to v1.8.0.
+- `templates/ios/.github/workflows/swift.yml` is unchanged (its Mac job runs only on a label).
+- Upgrade: `kit/tools/kit.sh update v1.7.0`. If you use `KIT_MAC_RUNNER`, copy the `where` job and the new `tests` `needs`/`if`/`runs-on` lines from the template, then add the secret ([guide: CI](docs/guide/ci.md)).
+
 ## v1.6.2 (2026-12-05)
 - New optional working template `kit/roles/staff-engineer.md`: one lead agent session (Staff Engineer) the owner names, with written authority to approve plans, push and PR opening, and review code; feature sessions follow it. The owner keeps merges, paid actions, their accounts and keys, and production. Covers the delegation table, merge rule (green checks, zero open review threads, re-review after a late fix), integration branch and test page, handoff notes and start prompt, and lessons from a first release run this way. Docs only, no tool reads it.
 - `templates/core/AGENTS.md`: short "Staff Engineer (optional)" section so any agent knows the term and offers it once on multi-session work. Off until the owner names a lead.
