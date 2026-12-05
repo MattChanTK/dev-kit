@@ -103,5 +103,45 @@ check "token never printed" '! grep -rq "$TOKEN" "$out"'
 all=$( { run register o/pub; run enable o/priv; run remove o/priv; run audit; } 2>&1 || true)
 check "token never printed (all commands)" '! grep -q "$TOKEN" <<< "$all"'
 
+# --user: separate runner user as a LaunchDaemon. Fake sudo (drops -u NAME), launchctl, dseditgroup, id.
+mkdir -p "$tmp/users/ci-runner" "$tmp/users/boss" "$tmp/daemons"
+printf '#!/bin/bash\nif [ "$1" = -u ]; then echo "as $2: $3" >> "$FAKE/sudo-log"; shift 2; else echo "root: $1 $2" >> "$FAKE/sudo-log"; fi\nexec "$@"\n' > "$tmp/sudo"
+printf '#!/bin/bash\necho "launchctl $*" >> "$FAKE/launchctl-log"\n' > "$tmp/launchctl"
+printf '#!/bin/bash\n[ "$1 $2" = "-o checkmember" ] && grep -qx "$4" "$FAKE/admins"\n' > "$tmp/dseditgroup"
+printf '#!/bin/bash\n[ -d "$FAKE/users/$1" ]\n' > "$tmp/id"
+chmod +x "$tmp/sudo" "$tmp/launchctl" "$tmp/dseditgroup" "$tmp/id"
+echo boss > "$tmp/admins"
+urun() { env HOME="$tmp/home" FAKE="$tmp" FAKE_TOKEN="$TOKEN" KIT_GH="$tmp/gh" KIT_RUNNERS_DIR="$tmp/runners" \
+    KIT_SUDO="$tmp/sudo" KIT_LAUNCHCTL="$tmp/launchctl" KIT_DSEDITGROUP="$tmp/dseditgroup" KIT_ID="$tmp/id" \
+    KIT_DAEMONS_DIR="$tmp/daemons" KIT_USERS_HOME="$tmp/users" "$tool" "$@"; }
+plist=$tmp/daemons/dev-kit.actions-runner.o.priv.plist
+udir=$tmp/users/ci-runner/actions-runners/priv
+vis o/priv private
+rm -f "$tmp/vars/o_priv"
+check "user: admin refused" '! urun register o/priv --user boss > "$out" 2>&1 && grep -q "administrator" "$out" && [ ! -e "$plist" ]'
+check "user: missing user refused with how-to" '! urun register o/priv --user nobody-here > "$out" 2>&1 && grep -q "Users & Groups" "$out"'
+check "user: yourself refused" '! urun register o/priv --user "$(id -un)" > /dev/null 2>&1'
+check "user: root refused" '! urun register o/priv --user root > /dev/null 2>&1'
+check "user: odd name refused" '! urun register o/priv --user "a b" > /dev/null 2>&1'
+check "user: public repo refused" '! urun register o/pub --user ci-runner > /dev/null 2>&1 && [ ! -e "$tmp/daemons/dev-kit.actions-runner.o.pub.plist" ]'
+check "user: register works" 'urun register o/priv m2 --user ci-runner > "$out" 2>&1'
+check "user: runner configured in the user home" 'grep -q "github.com/o/priv" "$udir/.runner"'
+check "user: runner files written as the runner user" 'grep -q "as ci-runner: tar" "$tmp/sudo-log" && grep -q "as ci-runner: /bin/bash" "$tmp/sudo-log"'
+check "user: daemon runs as the user, low priority" 'grep -q "<key>UserName</key><string>ci-runner</string>" "$plist" && grep -q "<key>Nice</key><integer>10</integer>" "$plist" && grep -q "Background" "$plist" && grep -q "$udir/run.sh" "$plist"'
+check "user: daemon loaded" 'grep -q "launchctl bootstrap system $plist" "$tmp/launchctl-log"'
+check "user: no per-user svc.sh" '! grep -q svc "$udir/calls" 2>/dev/null'
+check "user: workspace wipe hook" 'grep -q "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$udir/kit-wipe-work.sh" "$udir/.env" && grep -q "! -name _tool" "$udir/kit-wipe-work.sh"'
+check "user: variable set" '[ "$(cat "$tmp/vars/o_priv")" = m2 ]'
+check "user: token not on disk" '! grep -rq "$TOKEN" "$tmp/daemons" "$udir/.env" "$udir/kit-wipe-work.sh"'
+check "user: home advice printed, home untouched" 'grep -q "chmod 700" "$out" && ! grep -q chmod "$tmp/sudo-log"'
+check "user: second register refused" '! urun register o/priv --user ci-runner > /dev/null 2>&1'
+check "user: audit lists daemon ok" 'urun audit > "$out" 2>&1; grep -q "^ok .*o/priv (runner user daemon" "$out"'
+check "user: --user with audit refused" '! urun audit --user ci-runner > /dev/null 2>&1'
+check "user: remove works" 'urun remove o/priv --user ci-runner > "$out" 2>&1'
+check "user: daemon stopped and gone" 'grep -q "launchctl bootout system/dev-kit.actions-runner.o.priv" "$tmp/launchctl-log" && [ ! -e "$plist" ]'
+check "user: unregistered, variable cleared, user kept" 'grep -q remove "$udir/calls" && [ ! -e "$tmp/vars/o_priv" ] && [ -d "$tmp/users/ci-runner" ]'
+check "user: remove again refused" '! urun remove o/priv --user ci-runner > /dev/null 2>&1'
+check "user: token never printed" '! grep -q "$TOKEN" "$out"'
+
 if [ "$fails" -gt 0 ]; then echo "FAIL $fails of $checks setup_mac_runner.sh checks"; exit 1; fi
 echo "PASS $checks setup_mac_runner.sh checks"

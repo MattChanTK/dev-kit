@@ -3,8 +3,10 @@
 # suites.conf at the repo root: always suites plus the owners of the changed files. Push to main, a v* tag, or a manual run: every suite.
 # Make `tests` a required check on main.
 # Runs on GitHub-hosted ubuntu-latest by default. Private repo with the Actions variable KIT_MAC_RUNNER
-# (set by kit/ops/setup_mac_runner.sh register): runs on your self-hosted runner; jobs wait while it sleeps.
-# A PR with the `ci-on-github` label runs on GitHub-hosted. Public repos always run on GitHub-hosted.
+# (set by kit/ops/setup_mac_runner.sh register): the `where` job (a few seconds, GitHub-hosted) sends `tests`
+# to your self-hosted runner when it is online, else to GitHub-hosted. Needs the repo secret
+# KIT_RUNNER_STATUS_TOKEN (fine-grained, this repo, Administration: read); without it `tests` waits for the Mac.
+# A PR with the `ci-on-github` label, a fork PR, or a public repo runs on GitHub-hosted.
 # check.sh runs in a light lane (kit/tools/lane.sh) so the job queues with other runs on a shared machine and
 # shows on the QA dashboard.
 # No `git config --global`: on a self-hosted machine that would change the owner's git identity.
@@ -17,8 +19,29 @@ on:
     tags: ['v*']   # release tag: check.sh runs every suite
   workflow_dispatch:   # manual run: every suite
 jobs:
+  where:   # skipped (no billed minute) unless the repo is private and KIT_MAC_RUNNER is set
+    if: ${{ github.event.repository.private && vars.KIT_MAC_RUNNER != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      runs_on: ${{ steps.pick.outputs.runs_on }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: kit/tools
+      - id: pick
+        env:
+          KIT_MAC_RUNNER: ${{ vars.KIT_MAC_RUNNER }}
+          KIT_RUNNER_STATUS_TOKEN: ${{ secrets.KIT_RUNNER_STATUS_TOKEN }}
+          CI_RUNNER_PRIVATE: ${{ github.event.repository.private }}
+          CI_RUNNER_REPO: ${{ github.repository }}
+          CI_RUNNER_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          CI_RUNNER_ON_GITHUB: ${{ contains(github.event.pull_request.labels.*.name, 'ci-on-github') }}
+        run: kit/tools/ci_runner.sh pick
   tests:
-    runs-on: ${{ github.event.repository.private && vars.KIT_MAC_RUNNER != '' && !contains(github.event.pull_request.labels.*.name, 'ci-on-github') && fromJSON(format('["self-hosted","macOS","{0}"]', vars.KIT_MAC_RUNNER)) || 'ubuntu-latest' }}
+    needs: where
+    if: ${{ !cancelled() }}   # where skipped or failed: GitHub-hosted
+    runs-on: ${{ needs.where.outputs.runs_on && fromJSON(needs.where.outputs.runs_on) || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
       GIT_AUTHOR_NAME: ci
