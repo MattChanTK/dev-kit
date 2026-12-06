@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.7.3 (2026-12-06)
+- Fix: the QA dashboard's Logs list now keeps finished CI runs. It listed only your own `KIT_QA_LOG_DIR`, so a CI runner user's log in `/Users/Shared/kit-qa-logs/<user>` could be opened only from its lane row while the run was live, and vanished from the page when the run ended. The list now merges every other user's logs as `<user>/<file>`, newest first, still capped at 40; the newest can be selected by default and is tailed and scrubbed as before.
+- Same safety as live logs: new `lane_shared.list_user_logs()` lists a folder only when its name is a user that owns it, and a file only when it is a regular file (not a link) owned by that user, with a plain file name; your own shared folder is skipped (your logs come from `KIT_QA_LOG_DIR`).
+- Tests: 3 more in `kit/tools/test_lane_shared.py`, 1 more in `kit/ops/test_qa_dashboard.py` (which now points `KIT_SHARED_LOG_DIR` at a temp folder, never the host's).
+- Upgrade: `kit/tools/kit.sh update v1.7.3`, then restart the dashboard (`python3 kit/ops/qa_dashboard.py --install-launchagent`).
+
 ## v1.7.2 (2026-12-06)
 - Fix: `kit/ops/test_setup_mac_runner.sh` no longer reads the host's `/Library/LaunchDaemons`. On a Mac with a runner user daemon (`register --user`), `audit: all private passes` and `audit: no runners passes` failed, so `check.sh` failed on that Mac's CI. The test's `run` now pins `KIT_DAEMONS_DIR` to an empty temp folder; new check plants a host daemon and confirms it is ignored. Test-only.
 - Upgrade: `kit/tools/kit.sh update v1.7.2`.
