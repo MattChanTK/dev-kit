@@ -114,7 +114,8 @@ echo boss > "$tmp/admins"
 urun() { env HOME="$tmp/home" FAKE="$tmp" FAKE_TOKEN="$TOKEN" KIT_GH="$tmp/gh" KIT_RUNNERS_DIR="$tmp/runners" \
     KIT_SUDO="$tmp/sudo" KIT_LAUNCHCTL="$tmp/launchctl" KIT_DSEDITGROUP="$tmp/dseditgroup" KIT_ID="$tmp/id" \
     KIT_DAEMONS_DIR="$tmp/daemons" KIT_USERS_HOME="$tmp/users" \
-    KIT_SHARED_LANE_DIR="$tmp/shared/kit-lanes" KIT_SHARED_LOG_DIR="$tmp/shared/kit-qa-logs" "$tool" "$@"; }
+    KIT_SHARED_LANE_DIR="$tmp/shared/kit-lanes" KIT_SHARED_LOG_DIR="$tmp/shared/kit-qa-logs" \
+    KIT_SHARED_OWNER_UID="${SHARED_OWNER:-$(id -u)}" "$tool" "$@"; }
 plist=$tmp/daemons/dev-kit.actions-runner.o.priv.plist
 udir=$tmp/users/ci-runner/actions-runners/priv
 vis o/priv private
@@ -135,7 +136,8 @@ check "user: workspace wipe hook" 'grep -q "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=$u
 check "user: variable set" '[ "$(cat "$tmp/vars/o_priv")" = m2 ]'
 check "user: token not on disk" '! grep -rq "$TOKEN" "$tmp/daemons" "$udir/.env" "$udir/kit-wipe-work.sh"'
 check "user: home advice printed, home untouched" 'grep -q "chmod 700" "$out" && ! grep -q "$tmp/home" "$tmp/sudo-log"'
-check "user: shared lane and log folders 1777" '[ "$(stat -c %a "$tmp/shared/kit-lanes" 2>/dev/null || stat -f %Lp "$tmp/shared/kit-lanes")" = 1777 ] && [ "$(stat -c %a "$tmp/shared/kit-qa-logs" 2>/dev/null || stat -f %Lp "$tmp/shared/kit-qa-logs")" = 1777 ]'
+mode() { python3 -c 'import os,stat,sys; print(oct(stat.S_IMODE(os.stat(sys.argv[1]).st_mode))[2:])' "$1"; }
+check "user: shared lane and log folders 1777" '[ "$(mode "$tmp/shared/kit-lanes")" = 1777 ] && [ "$(mode "$tmp/shared/kit-qa-logs")" = 1777 ]'
 check "user: runner logs to its shared log folder" 'grep -q "^KIT_QA_LOG_DIR=$tmp/shared/kit-qa-logs/ci-runner$" "$udir/.env" && [ -d "$tmp/shared/kit-qa-logs/ci-runner" ]'
 check "user: share-lanes again keeps one env line" 'urun share-lanes o/priv --user ci-runner > /dev/null 2>&1 && [ "$(grep -c "^KIT_QA_LOG_DIR=" "$udir/.env")" = 1 ]'
 check "user: share-lanes restarts the daemon" 'grep -q "launchctl kickstart -k system/dev-kit.actions-runner.o.priv" "$tmp/launchctl-log"'
@@ -144,6 +146,7 @@ check "user: share-lanes for an admin refused" '! urun share-lanes o/priv --user
 rm -rf "$tmp/shared/kit-qa-logs/ci-runner"; ln -s "$tmp/home" "$tmp/shared/kit-qa-logs/ci-runner"
 check "user: share-lanes refuses a planted log link" '! urun share-lanes o/priv --user ci-runner > /dev/null 2>&1'
 rm -f "$tmp/shared/kit-qa-logs/ci-runner"
+check "user: share-lanes refuses a shared folder owned by someone else" '! SHARED_OWNER=4242 urun share-lanes o/priv --user ci-runner > "$out" 2>&1 && grep -q "not owned by root" "$out"'
 check "user: second register refused" '! urun register o/priv --user ci-runner > /dev/null 2>&1'
 check "user: audit lists daemon ok" 'urun audit > "$out" 2>&1; grep -q "^ok .*o/priv (runner user daemon" "$out"'
 check "user: --user with audit refused" '! urun audit --user ci-runner > /dev/null 2>&1'

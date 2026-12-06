@@ -47,6 +47,8 @@ share_lanes() {     # repo user: shared lane + log folders (root, 1777), the use
         [ ! -L "$d" ] || { echo "setup_mac_runner.sh: $d is a link; refusing (remove it first)" >&2; return 1; }
         "$sudo_cmd" mkdir -p "$d"
         "$sudo_cmd" chown root "$d" 2>/dev/null || true
+        [ "$(python3 -I -c 'import os,sys; print(os.lstat(sys.argv[1]).st_uid)' "$d")" = "${KIT_SHARED_OWNER_UID:-0}" ] || {
+            echo "setup_mac_runner.sh: $d is not owned by root; refusing (fix or remove it first)" >&2; return 1; }
         "$sudo_cmd" chmod 1777 "$d"
     done
     [ ! -L "$shared_logs/$u" ] || { echo "setup_mac_runner.sh: $shared_logs/$u is a link; refusing" >&2; return 1; }
