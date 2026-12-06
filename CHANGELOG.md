@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.7.1 (2026-12-06)
+- **CI runner fail-safe.** `ci_runner.sh pick` with no `KIT_RUNNER_STATUS_TOKEN` now sends jobs to GitHub-hosted (with a warning) instead of the unchecked Mac, so a variable set before the runner or secret exists can't leave every run waiting.
+- **One run queue and dashboard for every user of a Mac.** New `kit/tools/lane_shared.py`. When `/Users/Shared/kit-lanes` exists (real, sticky folder owned by root or you) and `KIT_LANE_DIR` is unset, `lane.sh` and `kit/ops/qa_dashboard.py` use it: CI on a separate runner user and your own runs share slots, and the dashboard lists every user's runs with the user name and opens their logs from `/Users/Shared/kit-qa-logs/<user>`.
+- Hardened for a folder another user can write: lock files opened read-only with `O_NOFOLLOW` and `O_NONBLOCK` (planted links and FIFOs refused, nothing truncated); each user writes status only in its own `u-<uid>/meta`; other users' status files and logs are read only when owned by that user, not links, size-capped, with known keys and types; the user name comes from the owner, not the file. Status files record the command scrubbed of secrets (`scrub_report`) and capped at 300 characters. The dashboard flags runs over `KIT_LANE_LONG_S` (default 1 h) and still offers no actions.
+- `setup_mac_runner.sh register --user` now also makes the shared folders and sets the runner's `KIT_QA_LOG_DIR`; new `share-lanes owner/repo --user NAME` does just that for a runner made with v1.7.0 (and restarts it).
+- The dashboard LaunchAgent pins `KIT_LANE_DIR` only when you set it.
+- Tests: `kit/tools/test_lane_shared.py` (27, planted links/FIFOs/foreign files, lane.py end to end), 7 more in `test_setup_mac_runner.sh`, `test_ci_runner.sh` updated.
+- Upgrade: `kit/tools/kit.sh update v1.7.1`. Runner made with v1.7.0: `kit/ops/setup_mac_runner.sh share-lanes owner/repo --user NAME`, then reinstall the dashboard agent (`python3 kit/ops/qa_dashboard.py --install-launchagent`). Make sure the repo has the `KIT_RUNNER_STATUS_TOKEN` secret, or CI stays on GitHub-hosted.
+
 ## v1.7.0 (2026-12-05)
 - **Mac when online, GitHub when not.** `templates/core/.github/workflows/tests.yml` has a new `where` job: new `kit/tools/ci_runner.sh pick` sends `tests` to the self-hosted runner (`KIT_MAC_RUNNER`) only when a runner with that label is online, and to GitHub-hosted when it is offline, the runner API fails, or anything is unclear. CI no longer waits for a sleeping Mac. The `tests` check name is unchanged.
 - The online check reads the repo's runner list with a new optional repo secret `KIT_RUNNER_STATUS_TOKEN` (fine-grained, this repo only, Administration: read). Without it, behaviour is as in v1.6: the Mac, waiting while it sleeps (with a warning in the log). Never printed.

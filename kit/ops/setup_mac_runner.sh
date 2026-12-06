@@ -8,12 +8,14 @@
 #   Add --user NAME to register/remove: the runner runs as that separate, non-admin macOS user (a LaunchDaemon,
 #   low priority), in /Users/NAME/actions-runners/<repo>, and wipes its job workspace after every job. Needs sudo.
 #   Make the user first (System Settings > Users & Groups, Standard). Recommended when the Mac holds keys.
+#   kit/ops/setup_mac_runner.sh share-lanes owner/repo --user NAME   # runner already there: one run queue and
+#   dashboard for every user (/Users/Shared/kit-lanes, /Users/Shared/kit-qa-logs/NAME); register --user does it too
 # Label defaults to mac. Kit workflow templates use the runner only when the repo is private and KIT_MAC_RUNNER is set.
 # Never on a public repo: a fork PR can change the workflow and run code on this machine. Before making a repo
 # public, run `remove`. Never prints tokens.
 set -euo pipefail
 source "$(cd "$(dirname "$0")/.." && pwd)/tools/runner_guard.sh"   # gh, runners_dir, visibility, runner_repo, check_here
-usage() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 require_private() { # repo
     local vis
@@ -35,6 +37,28 @@ dsedit_cmd=${KIT_DSEDITGROUP:-dseditgroup}
 daemons_dir=${KIT_DAEMONS_DIR:-/Library/LaunchDaemons}
 users_home=${KIT_USERS_HOME:-/Users}
 daemon_prefix=dev-kit.actions-runner
+
+shared_lanes=${KIT_SHARED_LANE_DIR:-/Users/Shared/kit-lanes}
+shared_logs=${KIT_SHARED_LOG_DIR:-/Users/Shared/kit-qa-logs}
+
+share_lanes() {     # repo user: shared lane + log folders (root, 1777), the user's log folder, runner env, restart
+    local repo=$1 u=$2 d dir label
+    for d in "$shared_lanes" "$shared_logs"; do
+        [ ! -L "$d" ] || { echo "setup_mac_runner.sh: $d is a link; refusing (remove it first)" >&2; return 1; }
+        "$sudo_cmd" mkdir -p "$d"
+        "$sudo_cmd" chown root "$d" 2>/dev/null || true
+        "$sudo_cmd" chmod 1777 "$d"
+    done
+    [ ! -L "$shared_logs/$u" ] || { echo "setup_mac_runner.sh: $shared_logs/$u is a link; refusing" >&2; return 1; }
+    "$sudo_cmd" -u "$u" mkdir -p "$shared_logs/$u"
+    "$sudo_cmd" -u "$u" chmod 755 "$shared_logs/$u"
+    dir=$(user_runner_dir "$u" "$repo"); label=$(daemon_label "$repo")
+    "$sudo_cmd" -u "$u" /bin/bash -c 'cd "$1" && { grep -q "^KIT_QA_LOG_DIR=" .env 2>/dev/null || printf "KIT_QA_LOG_DIR=%s\n" "$2" >> .env; }' _ "$dir" "$shared_logs/$u"
+    if [ -e "$daemons_dir/$label.plist" ]; then
+        "$sudo_cmd" "$launchctl_cmd" kickstart -k "system/$label" >/dev/null 2>&1 || true
+    fi
+    echo "One run queue for every user: $shared_lanes. $u logs to $shared_logs/$u. Your QA dashboard shows them after kit v1.7.1+ (reinstall it: python3 kit/ops/qa_dashboard.py --install-launchagent)."
+}
 
 daemon_label() { local r=$1; echo "$daemon_prefix.${r%%/*}.${r#*/}"; }   # owner/repo -> dev-kit.actions-runner.owner.repo
 user_runner_dir() { echo "$users_home/$1/actions-runners/${2#*/}"; }      # user repo
@@ -115,6 +139,7 @@ register_user() {   # repo label user
     # Wipe the job workspace after every job (keeps the _tool cache). Runner reads .env in its folder.
     "$sudo_cmd" -u "$u" /bin/bash -c 'cd "$1" && printf "%s\n" "#!/bin/bash" "# dev-kit: wipe the job workspace after every job; keep the tool cache." "find \"$1/_work\" -mindepth 1 -maxdepth 1 ! -name _tool -exec rm -rf {} + 2>/dev/null || true" > kit-wipe-work.sh && chmod 700 kit-wipe-work.sh && printf "ACTIONS_RUNNER_HOOK_JOB_COMPLETED=%s\n" "$1/kit-wipe-work.sh" >> .env' _ "$dir"
     write_daemon "$repo" "$u" "$dir"
+    share_lanes "$repo" "$u"
     echo "Runner for $repo (label $label) installed in $dir as user $u, running as a low-priority LaunchDaemon."
     set_variable "$repo" "$label"
     home_advice
@@ -221,7 +246,11 @@ if [ -n "$run_user" ]; then
     case "${1:-}" in
         register) [ $# -ge 2 ] && [ $# -le 3 ] || usage; register_user "$2" "${3:-mac}" "$run_user" ;;
         remove) [ $# -eq 2 ] || usage; remove_user "$2" "$run_user" ;;
-        *) echo "setup_mac_runner.sh: --user goes with register or remove" >&2; usage ;;
+        share-lanes) [ $# -eq 2 ] || usage; require_runner_user "$run_user"
+            [ -e "$(user_runner_dir "$run_user" "$2")/.runner" ] || [ -e "$daemons_dir/$(daemon_label "$2").plist" ] || {
+                echo "setup_mac_runner.sh: no runner for $2 as $run_user; use register --user" >&2; exit 1; }
+            share_lanes "$2" "$run_user" ;;
+        *) echo "setup_mac_runner.sh: --user goes with register, remove or share-lanes" >&2; usage ;;
     esac
     exit $?
 fi
