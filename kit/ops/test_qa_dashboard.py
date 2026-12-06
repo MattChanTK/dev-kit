@@ -39,6 +39,9 @@ LOGS = os.path.join(tmp, "logs")
 CONF = os.path.join(tmp, "conf")
 os.makedirs(os.path.join(LANES, "meta"))
 os.makedirs(LOGS)
+SHARED_LOGS = os.path.join(tmp, "shared-logs")   # never the host's /Users/Shared/kit-qa-logs
+os.makedirs(SHARED_LOGS)
+os.environ["KIT_SHARED_LOG_DIR"] = SHARED_LOGS
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -294,6 +297,32 @@ test("a chosen log is tailed",
 test("path traversal falls back to the newest log",
      lambda: json.loads(get("/api/status?log=../lanes/meta/%d.json" % me, {"X-QA-Token": TOKEN})[2])["logs"]["selected"] == "new.log")
 test("tail_log refuses names outside the log dir", lambda: qd.tail_log(LOGS, "../x") is None and qd.tail_log(LOGS, "/etc/passwd") is None)
+
+
+def runner_logs_listed():
+    """A finished CI run's log (another user's shared folder) stays in the list; the test user stands in."""
+    import pwd
+    user = pwd.getpwuid(os.getuid()).pw_name
+    os.makedirs(os.path.join(SHARED_LOGS, user))
+    with open(os.path.join(SHARED_LOGS, user, "lane-ci.log"), "w") as fh:
+        fh.write("ci done sk-or-v1-" + "b" * 40 + "\n")
+    with open(os.path.join(LOGS, "own-only.log"), "w") as fh:
+        fh.write("mine\n")
+    os.utime(os.path.join(LOGS, "own-only.log"), (time.time() - 50, time.time() - 50))
+    if [f["name"] for f in status()["logs"]["files"]][:1] == [user + "/lane-ci.log"]:
+        return False   # own user's shared folder is skipped by default
+    qd.SELF_UID = -1
+    try:
+        l = status()["logs"]
+        names = [f["name"] for f in l["files"]]
+        picked = json.loads(get("/api/status?log=own-only.log", {"X-QA-Token": TOKEN})[2])["logs"]
+        return (names[0] == user + "/lane-ci.log" and "own-only.log" in names and l["selected"] == names[0]
+                and l["tail"].startswith("ci done") and "sk-or" not in l["tail"] and picked["tail"] == "mine")
+    finally:
+        qd.SELF_UID = os.getuid()
+        shutil.rmtree(os.path.join(SHARED_LOGS, user))
+        os.unlink(os.path.join(LOGS, "own-only.log"))
+test("finished CI runner logs are listed and tailed (scrubbed)", runner_logs_listed)
 test("POST is refused (405)", post_refused)
 waiter.kill()
 waiter.wait()

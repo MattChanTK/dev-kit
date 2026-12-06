@@ -404,13 +404,21 @@ def lanes(ldir, now=None):
     return out
 
 
+SELF_UID = os.getuid()   # tests override it, so the test user can stand in for a runner user
+USER_LOG_RE = re.compile(r"[a-z_][a-z0-9_-]{0,31}/[A-Za-z0-9._-]+")
+
+
 def list_logs(ldir):
+    """Newest first: your logs in ldir, plus other users' (CI runner) logs from the shared log folder as
+    "<user>/<file>", so a finished CI run stays listed after its lane row is gone."""
     try:
         entries = [e for e in os.scandir(ldir) if e.is_file() and not e.name.startswith(".")]
     except OSError:
-        return []
-    entries.sort(key=lambda e: e.stat().st_mtime, reverse=True)
-    return [{"name": e.name, "size": e.stat().st_size, "mtime": e.stat().st_mtime} for e in entries[:LOG_LIST_MAX]]
+        entries = []
+    files = [{"name": e.name, "size": e.stat().st_size, "mtime": e.stat().st_mtime} for e in entries]
+    files += lane_shared.list_user_logs(skip_uid=SELF_UID, limit=LOG_LIST_MAX)
+    files.sort(key=lambda f: f["mtime"], reverse=True)
+    return files[:LOG_LIST_MAX]
 
 
 def tail_log(ldir, name, lines=TAIL_LINES):
@@ -628,12 +636,15 @@ def status(ldir, qa_logs, cache, selected=None):
     files = list_logs(qa_logs)
     names = {f["name"] for f in files}
     tail = None
-    if selected and re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}/[A-Za-z0-9._-]+", selected):   # another user's run
+    if selected and USER_LOG_RE.fullmatch(selected):   # another user's run, listed or live
         tail = tail_user_log(selected)
     if tail is None:
         if selected not in names:
             selected = files[0]["name"] if files else None
-        tail = tail_log(qa_logs, selected) if selected else None
+        if selected and USER_LOG_RE.fullmatch(selected):
+            tail = tail_user_log(selected)
+        elif selected:
+            tail = tail_log(qa_logs, selected)
     h, p = cache.snapshot()
     return {"generated_at": time.time(), "host": socket.gethostname(), "lane_dir": ldir, "lanes": lanes(ldir),
             "logs": {"dir": qa_logs, "files": files, "selected": selected, "tail": tail},
