@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.2 (2026-12-06)
+- Fix: `kit/ops/test_setup_mac_runner.sh` no longer reads the host's `/Library/LaunchDaemons`. On a Mac with a runner user daemon (`register --user`), `audit: all private passes` and `audit: no runners passes` failed, so `check.sh` failed on that Mac's CI. The test's `run` now pins `KIT_DAEMONS_DIR` to an empty temp folder; new check plants a host daemon and confirms it is ignored. Test-only.
+- Upgrade: `kit/tools/kit.sh update v1.7.2`.
+
 ## v1.7.1 (2026-12-06)
 - **CI runner fail-safe.** `ci_runner.sh pick` with no `KIT_RUNNER_STATUS_TOKEN` now sends jobs to GitHub-hosted (with a warning) instead of the unchecked Mac, so a variable set before the runner or secret exists can't leave every run waiting.
 - **One run queue and dashboard for every user of a Mac.** New `kit/tools/lane_shared.py`. When `/Users/Shared/kit-lanes` exists (real, sticky folder owned by root or you) and `KIT_LANE_DIR` is unset, `lane.sh` and `kit/ops/qa_dashboard.py` use it: CI on a separate runner user and your own runs share slots, and the dashboard lists every user's runs with the user name and opens their logs from `/Users/Shared/kit-qa-logs/<user>`.

@@ -40,7 +40,11 @@ chmod +x "$tmp/pkg/"*.sh
 mkdir -p "$tmp/home/actions-runner"
 tar -czf "$tmp/home/actions-runner/actions-runner-osx-arm64-9.9.9.tar.gz" -C "$tmp/pkg" config.sh svc.sh
 
-run() { env HOME="$tmp/home" FAKE="$tmp" FAKE_TOKEN="$TOKEN" KIT_GH="$tmp/gh" KIT_RUNNERS_DIR="$tmp/runners" "$tool" "$@"; }
+# KIT_DAEMONS_DIR: never read the host's /Library/LaunchDaemons (a Mac with a runner user daemon failed audit).
+run() { env HOME="$tmp/home" FAKE="$tmp" FAKE_TOKEN="$TOKEN" KIT_GH="$tmp/gh" KIT_RUNNERS_DIR="$tmp/runners" KIT_DAEMONS_DIR="$tmp/no-daemons" "$tool" "$@"; }
+# Stand-in for the host's daemons: a runner daemon for a repo the fake gh doesn't know. run() must ignore it.
+mkdir -p "$tmp/host-daemons"; touch "$tmp/host-daemons/dev-kit.actions-runner.host.repo.plist"
+export KIT_DAEMONS_DIR="$tmp/host-daemons"
 vis() { echo "$2" > "$tmp/vis/$(key "$1")"; }
 runner() { # repo: existing runner dir for repo, with fake scripts
     local d="$tmp/runners/${1#*/}"; mkdir -p "$d"; cp "$tmp/pkg/"*.sh "$d/"
@@ -94,6 +98,7 @@ check "remove: public repo works" 'run remove o/pub > /dev/null 2>&1'
 check "remove: unregistered" 'grep -q remove "$tmp/runners/pub/calls" && [ ! -e "$tmp/runners/pub/.runner" ]'
 check "remove: variable cleared" '[ ! -e "$tmp/vars/o_pub" ]'
 rm -rf "$tmp/runners/gone"
+check "audit: host daemons ignored" '! run audit 2>&1 | grep -q host/repo'
 check "audit: all private passes" 'run audit > /dev/null 2>&1'
 rm -rf "$tmp/runners"/*
 check "audit: no runners passes" 'run audit 2>&1 | grep -q "No runners"'
