@@ -257,10 +257,15 @@ def url_refresh_loop(cdir, host, port, token, stop, every=URL_CHECK_EVERY_S, ip_
             pass
 
 
+import lane_shared  # noqa: E402  (kit/tools)
+
+
 def lane_dir():
     path = os.environ.get("KIT_LANE_DIR")
     if path:
         return path
+    if lane_shared.usable_shared(lane_shared.shared_root()):   # one queue for every user of this Mac
+        return lane_shared.shared_root()
     tmp = os.environ.get("TMPDIR")
     if not tmp and sys.platform == "darwin":   # launchd agents may not get TMPDIR
         try:
@@ -340,10 +345,18 @@ def quick_slot_count():
     return int(raw) if raw and raw.isdigit() and int(raw) > 0 else 10
 
 
-def lanes(ldir, now=None):
-    now = now or time.time()
-    out = {"heavy": {"slots": 1, "holders": [], "waiters": []},
-           "light": {"slots": light_slot_count(ldir), "quick_slots": quick_slot_count(), "holders": [], "waiters": []}}
+def long_run_s():
+    raw = os.environ.get("KIT_LANE_LONG_S", "")
+    return int(raw) if raw.isdigit() and int(raw) > 0 else 3600
+
+
+def lane_records(ldir):
+    """[(record, user or None, own?)]. Shared folder: every user's, cleaned (other users' files are untrusted),
+    user from the folder owner. Otherwise this folder's meta/ as before."""
+    if os.path.realpath(ldir) == os.path.realpath(lane_shared.shared_root()) and lane_shared.usable_shared(ldir):
+        me = os.getuid()
+        return [(rec, lane_shared.user_name(uid), uid == me) for rec, uid in lane_shared.all_meta(ldir)]
+    out = []
     mdir = os.path.join(ldir, "meta")
     try:
         names = sorted(f for f in os.listdir(mdir) if f.endswith(".json") and not f.startswith("."))
@@ -352,10 +365,20 @@ def lanes(ldir, now=None):
     for name in names:
         try:
             with open(os.path.join(mdir, name)) as fh:
-                rec = json.load(fh)
+                rec = lane_shared.clean_meta(json.load(fh))
         except (OSError, ValueError):
             continue
-        if not isinstance(rec, dict) or rec.get("lane") not in out or not pid_alive(rec.get("pid")):
+        if rec is not None:
+            out.append((rec, None, True))
+    return out
+
+
+def lanes(ldir, now=None):
+    now = now or time.time()
+    out = {"heavy": {"slots": 1, "holders": [], "waiters": []},
+           "light": {"slots": light_slot_count(ldir), "quick_slots": quick_slot_count(), "holders": [], "waiters": []}}
+    for rec, user, own in lane_records(ldir):
+        if rec.get("lane") not in out or not pid_alive(rec.get("pid")):
             continue
         try:
             started, queued = float(rec.get("started_at") or 0), float(rec.get("queued_at") or now)
@@ -365,10 +388,12 @@ def lanes(ldir, now=None):
         row = {"pid": rec.get("pid"), "command": scrub(str(rec.get("command") or "")), "cwd": cwd,
                "clone": os.path.basename(cwd.rstrip("/")) or cwd, "branch": rec.get("branch"), "slot": rec.get("slot"),
                "by": scrub(str(rec.get("by") or "")) or None, "quick": rec.get("quick") is True,
-               "log": rec.get("log") if isinstance(rec.get("log"), str) and rec["log"] == os.path.basename(rec["log"]) else None,
+               "log": (rec["log"] if own else "%s/%s" % (user, rec["log"])) if rec.get("log") else None,
+               "user": user, "own": own,
                "by_url": rec.get("by_url") if str(rec.get("by_url") or "").startswith("https://github.com/") else None}
         if rec.get("state") == "running" and started:
             row["elapsed_s"] = round(now - started, 1)
+            row["long"] = row["elapsed_s"] > long_run_s()   # stuck or hogging: may block everyone's lane
             out[rec["lane"]]["holders"].append(row)
         else:
             row["waiting_s"] = round(now - queued, 1)
@@ -400,6 +425,23 @@ def tail_log(ldir, name, lines=TAIL_LINES):
         size = fh.tell()
         fh.seek(max(0, size - TAIL_BYTES))
         data = fh.read()
+    text = data.decode("utf-8", errors="replace")
+    if size > TAIL_BYTES:
+        text = text.split("\n", 1)[-1]
+    return scrub("\n".join(text.splitlines()[-lines:]))
+
+
+def tail_user_log(ref, lines=TAIL_LINES):
+    """Last lines of another user's lane log, "<user>/<name>" under the shared log folder; None if unsafe."""
+    user, _, name = (ref or "").partition("/")
+    fh = lane_shared.open_user_log(user, name)
+    if fh is None:
+        return None
+    with fh:
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        fh.seek(max(0, size - TAIL_BYTES))
+        data = fh.read(TAIL_BYTES)
     text = data.decode("utf-8", errors="replace")
     if size > TAIL_BYTES:
         text = text.split("\n", 1)[-1]
@@ -585,12 +627,16 @@ class Cache:
 def status(ldir, qa_logs, cache, selected=None):
     files = list_logs(qa_logs)
     names = {f["name"] for f in files}
-    if selected not in names:
-        selected = files[0]["name"] if files else None
+    tail = None
+    if selected and re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}/[A-Za-z0-9._-]+", selected):   # another user's run
+        tail = tail_user_log(selected)
+    if tail is None:
+        if selected not in names:
+            selected = files[0]["name"] if files else None
+        tail = tail_log(qa_logs, selected) if selected else None
     h, p = cache.snapshot()
     return {"generated_at": time.time(), "host": socket.gethostname(), "lane_dir": ldir, "lanes": lanes(ldir),
-            "logs": {"dir": qa_logs, "files": files, "selected": selected,
-                     "tail": tail_log(qa_logs, selected) if selected else None},
+            "logs": {"dir": qa_logs, "files": files, "selected": selected, "tail": tail},
             "health": h, "prs": p}
 
 
@@ -683,7 +729,9 @@ def launchagent_plist(port, ldir, qa_logs):
             "ProgramArguments": ["/usr/bin/python3", os.path.abspath(__file__), "--port", str(port)],
             "WorkingDirectory": ROOT, "RunAtLoad": True, "KeepAlive": True, "ProcessType": "Background",
             # The agent doesn't load kit.env, so the title travels here.
-            "EnvironmentVariables": {"PATH": path_env, "KIT_LANE_DIR": ldir, "KIT_QA_LOG_DIR": qa_logs,
+            # KIT_LANE_DIR only when set by hand: pinning the default would hide the shared folder made later.
+            "EnvironmentVariables": {"PATH": path_env, **({"KIT_LANE_DIR": ldir} if os.environ.get("KIT_LANE_DIR") else {}),
+                                     "KIT_QA_LOG_DIR": qa_logs,
                                      **({"KIT_DASHBOARD_TITLE": TITLE} if TITLE else {}),
                                      **({"KIT_DASHBOARD_REPOS": REPOS_RAW} if REPOS_RAW else {})},
             "StandardOutPath": logfile, "StandardErrorPath": logfile}
@@ -793,8 +841,8 @@ function lane(box, l){
   const q=l.holders.filter(h=>h.quick).length,used=l.holders.length-q;
   box.append(el("div","",`${used}/${l.slots} busy${q?` · ⚡ ${q} quick`:""} · ${l.waiters.length} waiting`));
   const cmd=h=>(h.quick?"⚡ ":"")+h.command;
-  for(const h of l.holders){const r=el("div","row");pick(r,h);by(r,h);r.append(el("div","cmd",cmd(h)));r.append(el("div","dim",`▶ ${dur(h.elapsed_s)} · ${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
-  for(const w of l.waiters){const r=el("div","row");pick(r,w);by(r,w);r.append(el("div","cmd",cmd(w)));r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
+  for(const h of l.holders){const r=el("div","row");pick(r,h);by(r,h);r.append(el("div","cmd",cmd(h)));r.append(el("div","dim"+(h.long?" warn":""),`▶ ${dur(h.elapsed_s)}${h.long?" ⚠ long run":""} · ${h.user?h.user+" · ":""}${h.clone}${h.branch?" @ "+h.branch:""} · pid ${h.pid}${h.slot&&h.slot!=="heavy"?" · "+h.slot:""}`));box.append(r);}
+  for(const w of l.waiters){const r=el("div","row");pick(r,w);by(r,w);r.append(el("div","cmd",cmd(w)));r.append(el("div","dim warn",`⏳ waiting ${dur(w.waiting_s)} · ${w.user?w.user+" · ":""}${w.clone}${w.branch?" @ "+w.branch:""} · pid ${w.pid}`));box.append(r);}
 }
 function health(box,h){
   box.replaceChildren();

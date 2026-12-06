@@ -8,9 +8,10 @@
 #   CI_RUNNER_REPO           owner/repo
 #   CI_RUNNER_HEAD_REPO      PR head owner/repo (empty on push). Another repo (a fork): GitHub-hosted.
 #   CI_RUNNER_ON_GITHUB      "true" when the PR has the ci-on-github label: GitHub-hosted.
-#   KIT_RUNNER_STATUS_TOKEN  fine-grained token, this repo only, Administration: read. Empty: the Mac,
-#                            and jobs wait while it sleeps (v1.6 behaviour). Set: the Mac only when a
-#                            runner with the label is online; offline, API error or bad answer: GitHub-hosted.
+#   KIT_RUNNER_STATUS_TOKEN  fine-grained token, this repo only, Administration: read. Empty: GitHub-hosted,
+#                            with a warning (fail safe: never send jobs to a runner nobody checked).
+#                            Set: the Mac only when a runner with the label is online; offline, API error or
+#                            bad answer: GitHub-hosted.
 # Never prints the token.
 set -uo pipefail
 gh=${KIT_GH:-gh}
@@ -33,8 +34,8 @@ pick() {
     [ -z "$head" ] || [ "$head" = "$repo" ] || { say "PR from $head (a fork): GitHub-hosted"; out "$hosted"; }
     mac="[\"self-hosted\",\"macOS\",\"$label\"]"
     if [ -z "${KIT_RUNNER_STATUS_TOKEN:-}" ]; then
-        echo "::warning::KIT_RUNNER_STATUS_TOKEN not set: using runner '$label' without checking it is online; jobs wait while it sleeps."
-        out "$mac"
+        echo "::warning::KIT_RUNNER_STATUS_TOKEN not set: can't check runner '$label' is online, so GitHub-hosted. Add the secret (kit guide: CI)."
+        out "$hosted"
     fi
     # One line per runner: status<TAB>label,label,...
     if ! lines=$(GH_TOKEN=$KIT_RUNNER_STATUS_TOKEN "$gh" api "repos/$repo/actions/runners?per_page=100" \

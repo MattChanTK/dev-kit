@@ -63,7 +63,7 @@ pick CI_RUNNER_HEAD_REPO=stranger/app; expect "fork PR" "$HOSTED"
 pick CI_RUNNER_HEAD_REPO=o/app; expect "same-repo PR" "$MAC"
 pick 'KIT_MAC_RUNNER=mac","x'; expect "label with quotes" "$HOSTED"
 pick CI_RUNNER_REPO=; expect "no repo" "$HOSTED"
-pick KIT_RUNNER_STATUS_TOKEN=; expect "no token: Mac, as v1.6" "$MAC"
+pick KIT_RUNNER_STATUS_TOKEN=; expect "no token: GitHub-hosted (fail safe)" "$HOSTED"
 checks=$((checks + 1)); grep -q '::warning::' "$tmp/out" || { echo "FAIL no warning without token"; fails=$((fails + 1)); }
 # Public repo wins even with no token.
 pick CI_RUNNER_PRIVATE=false KIT_RUNNER_STATUS_TOKEN=; expect "public, no token" "$HOSTED"

@@ -5,7 +5,7 @@
 # Runs on GitHub-hosted ubuntu-latest by default. Private repo with the Actions variable KIT_MAC_RUNNER
 # (set by kit/ops/setup_mac_runner.sh register): the `where` job (a few seconds, GitHub-hosted) sends `tests`
 # to your self-hosted runner when it is online, else to GitHub-hosted. Needs the repo secret
-# KIT_RUNNER_STATUS_TOKEN (fine-grained, this repo, Administration: read); without it `tests` waits for the Mac.
+# KIT_RUNNER_STATUS_TOKEN (fine-grained, this repo, Administration: read); without it, GitHub-hosted.
 # A PR with the `ci-on-github` label, a fork PR, or a public repo runs on GitHub-hosted.
 # check.sh runs in a light lane (kit/tools/lane.sh) so the job queues with other runs on a shared machine and
 # shows on the QA dashboard.
